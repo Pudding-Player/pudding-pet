@@ -1,0 +1,40 @@
+name: Publish Windows
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: windows-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.22.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build the portable desktop pet
+        shell: pwsh
+        run: ./scripts/build-windows.ps1
+      - name: Publish the verified package inventory
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $manifest = Get-Content "dist/PuddingPet-$version-release.json" -Raw | ConvertFrom-Json
+          $archive = "dist/$($manifest.file)"
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $manifest.sha256) { throw 'Package checksum mismatch' }
+          @"
+          透明置顶桌宠，可拖动摆放并保存位置。支持部位点击、双击响应、JSON 互动插件和脚边软阴影。
+
+          下载 Windows 压缩包，完整解压后打开 PuddingPet.exe。内含 .NET 运行环境，设置页面使用系统的 Microsoft Edge WebView2 Runtime。
+          "@ | Set-Content target/release-notes.md -Encoding UTF8
+          gh release create "v$version" $archive "$archive.sha256" "dist/PuddingPet-$version-release.json" --target "${{ github.sha }}" --title "Pudding Pet $version" --notes-file target/release-notes.md

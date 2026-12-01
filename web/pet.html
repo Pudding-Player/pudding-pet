@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pudding Pet 桌宠</title>
+    <link rel="stylesheet" href="./pet.css" />
+  </head>
+  <body>
+    <div id="petSurface">
+      <div id="groundShadow" aria-hidden="true"></div>
+      <canvas
+        id="petCanvas"
+        aria-label="桑多涅桌宠，点击互动，拖动摆放，右键打开菜单。"
+        tabindex="0"
+      ></canvas>
+    </div>
+    <nav id="previewToolbar" hidden aria-label="桌宠预览">
+      <a href="./">返回预览</a>
+      <a href="./settings.html" target="_blank">桌宠设置</a>
+      <button type="button" id="resetPlacement">复位位置</button>
+    </nav>
+    <div id="petStatus" role="status">正在打开桌宠…</div>
+    <div id="petMenu" role="menu" hidden>
+      <button type="button" role="menuitem" data-action="greet">挥手</button>
+      <button type="button" role="menuitem" data-action="settings">桌宠设置</button>
+      <button type="button" role="menuitem" data-action="reset">回到屏幕边缘</button>
+      <button type="button" role="menuitem" data-action="close">退出桌宠</button>
+    </div>
+    <script type="module" src="./pet.js"></script>
+  </body>
+</html>

@@ -7,10 +7,9 @@
   "packageManager": "pnpm@11.22.0",
   "scripts": {
     "build": "node scripts/build-site.mjs",
-    "desktop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows.ps1"
+    "desktop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows.ps1 -Desktop"
   },
   "devDependencies": {
-    "playwright": "1.63.0",
     "prettier": "3.6.0"
   }
 }

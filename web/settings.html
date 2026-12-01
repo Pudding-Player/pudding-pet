@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pudding Pet 设置</title>
+    <link rel="stylesheet" href="./viewer.css" />
+    <link rel="stylesheet" href="./settings.css" />
+  </head>
+  <body>
+    <header class="settings-header">
+      <h1>桌宠设置</h1>
+      <button class="button" id="closeSettings">关闭</button>
+    </header>
+    <main class="settings-content">
+      <section aria-labelledby="placementTitle">
+        <h2 id="placementTitle">摆放</h2>
+        <div class="setting-field">
+          <label for="scale">大小</label><output id="scaleValue" for="scale"></output>
+          <input class="range" id="scale" type="range" min="60" max="160" step="5" />
+        </div>
+        <div id="nativeSettings">
+          <label class="toggle-row"
+            ><span>始终置顶</span
+            ><span class="switch"
+              ><input id="topmost" type="checkbox" /><span
+                class="switch-track"
+                aria-hidden="true"
+              ></span></span
+          ></label>
+          <label class="toggle-row"
+            ><span>靠近屏幕边缘时吸附</span
+            ><span class="switch"
+              ><input id="snap" type="checkbox" /><span
+                class="switch-track"
+                aria-hidden="true"
+              ></span></span
+          ></label>
+          <label class="toggle-row"
+            ><span>鼠标穿透</span
+            ><span class="switch"
+              ><input id="clickThrough" type="checkbox" /><span
+                class="switch-track"
+                aria-hidden="true"
+              ></span></span
+          ></label>
+          <p class="setting-help">穿透时，可从托盘菜单或按 Ctrl+Alt+P 恢复操作。</p>
+        </div>
+        <label class="toggle-row"
+          ><span>鼠标跟随</span
+          ><span class="switch"
+            ><input id="follow" type="checkbox" /><span
+              class="switch-track"
+              aria-hidden="true"
+            ></span></span
+        ></label>
+      </section>
+      <section aria-labelledby="shadowTitle">
+        <h2 id="shadowTitle">脚边阴影</h2>
+        <div class="setting-field">
+          <label for="shadowOpacity">浓淡</label
+          ><output id="shadowOpacityValue" for="shadowOpacity"></output
+          ><input class="range" id="shadowOpacity" type="range" min="0" max="50" step="1" />
+        </div>
+        <div class="setting-field">
+          <label for="shadowWidth">宽度</label
+          ><output id="shadowWidthValue" for="shadowWidth"></output
+          ><input class="range" id="shadowWidth" type="range" min="12" max="50" step="1" />
+        </div>
+        <div class="setting-field">
+          <label for="shadowBlur">柔和程度</label
+          ><output id="shadowBlurValue" for="shadowBlur"></output
+          ><input class="range" id="shadowBlur" type="range" min="2" max="24" step="1" />
+        </div>
+      </section>
+      <section aria-labelledby="pluginsTitle">
+        <div class="section-heading">
+          <h2 id="pluginsTitle">互动插件</h2>
+          <button class="button" id="importPlugin">导入 JSON</button>
+        </div>
+        <input type="file" id="pluginFile" accept="application/json,.json" hidden />
+        <div id="plugins"></div>
+        <div class="setting-field">
+          <label for="idleSeconds">闲时动作间隔</label
+          ><output id="idleSecondsValue" for="idleSeconds"></output
+          ><input class="range" id="idleSeconds" type="range" min="15" max="120" step="5" />
+        </div>
+      </section>
+      <p id="settingsStatus" role="status" aria-live="polite"></p>
+    </main>
+    <script type="module" src="./settings.js"></script>
+  </body>
+</html>

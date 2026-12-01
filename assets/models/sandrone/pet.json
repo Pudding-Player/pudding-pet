@@ -1,0 +1,26 @@
+{
+  "id": "sandrone",
+  "name": "桑多涅",
+  "runtime": "./assets/avatar.p2lrt",
+  "wasm": "./assets/p2l_runtime.wasm",
+  "idleMotion": "PetIdle",
+  "feet": { "x": 0.49, "y": 0.925 },
+  "regions": [
+    { "id": "head", "rect": [0.1, 0.04, 0.9, 0.4] },
+    { "id": "body", "rect": [0.15, 0.4, 0.86, 0.84] },
+    { "id": "feet", "rect": [0.25, 0.84, 0.75, 0.97] }
+  ],
+  "plugins": ["./plugins/interactions.json", "./plugins/idle.json"],
+  "defaults": {
+    "scale": 100,
+    "topmost": true,
+    "clickThrough": false,
+    "snap": true,
+    "follow": false,
+    "shadowOpacity": 0.22,
+    "shadowWidth": 0.24,
+    "shadowBlur": 10,
+    "idleSeconds": 35,
+    "plugins": { "pudding.interactions": true, "pudding.idle": true }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "pudding.idle",
+  "name": "闲时动作",
+  "description": "一段时间没有互动后，偶尔歪头或打盹。",
+  "version": "1.0.0",
+  "rules": [{ "event": "idle", "motions": ["Curious", "Doze"], "seconds": 4.2 }]
+}

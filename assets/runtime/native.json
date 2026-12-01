@@ -1,0 +1,7 @@
+{
+  "component": "PSD2Live native P2L runtime",
+  "version": "3.6.7",
+  "abi": 65540,
+  "source": "https://github.com/tsunehimatoi/psd2live/tree/v3.6.7/runtime",
+  "sha256": "b0dcc5c6326ee319cf743279961900458502734120e794df413afe7558f74f93"
+}

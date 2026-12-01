@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "pudding.interactions",
+  "name": "触碰互动",
+  "description": "点击头部、身体和鞋子时作出不同响应，双击欢呼。",
+  "version": "1.0.0",
+  "rules": [
+    {
+      "event": "click",
+      "region": "head",
+      "motion": "Curious",
+      "expression": "smile",
+      "seconds": 3.2
+    },
+    { "event": "click", "region": "body", "motion": "Greeting", "seconds": 3.2 },
+    { "event": "click", "region": "feet", "motion": "Bow", "seconds": 3.2 },
+    { "event": "doubleClick", "motion": "Cheer", "expression": "smile", "seconds": 3.2 }
+  ]
+}

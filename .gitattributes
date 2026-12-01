@@ -2,6 +2,7 @@
 *.png binary
 *.jpg binary
 *.wasm binary
+*.dll binary
 *.p2lrt binary
 *.pcraft binary
 *.psd binary
@@ -9,3 +10,4 @@
 *.cmo3 binary
 *.can3 binary
 *.mp4 binary
+THIRD_PARTY_NOTICES.txt -whitespace

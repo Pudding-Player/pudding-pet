@@ -356,8 +356,8 @@ window.__viewerReady = (async () => {
   try {
     modelPlayer = await P2LPlayer.create(
       viewerUi.canvas,
-      "./assets/p2l_runtime.wasm",
-      "./assets/avatar.p2lrt",
+      modelMetadata.wasm,
+      modelMetadata.runtime,
     );
     modelPlayer.stop();
     if (disposed) return null;

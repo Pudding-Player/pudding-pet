@@ -97,6 +97,8 @@ h1 {
   margin-left: auto;
 }
 .button {
+  color: var(--ink);
+  text-decoration: none;
   min-height: 42px;
   display: inline-flex;
   align-items: center;
@@ -471,12 +473,14 @@ output {
     margin-left: 0;
   }
   .panel-toggle,
+  .desktop-link,
   .playback-button {
     width: 42px;
     min-width: 42px;
     padding: 8px;
   }
   .panel-toggle > span,
+  .desktop-link > span,
   #playLabel {
     position: absolute;
     width: 1px;

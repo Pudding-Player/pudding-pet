@@ -1,0 +1,160 @@
+:root {
+  font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
+  font-size: 15px;
+  color: #302a28;
+  background: transparent;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+[hidden] {
+  display: none !important;
+}
+#petSurface {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+body.ready #petSurface {
+  opacity: 1;
+}
+#petCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+#petCanvas:focus-visible {
+  outline: 2px solid #a64f22;
+  outline-offset: -3px;
+  border-radius: 12px;
+}
+body.dragging #petCanvas {
+  cursor: grabbing;
+  transform: translateY(-7px);
+}
+#groundShadow {
+  position: absolute;
+  left: 50%;
+  top: 90%;
+  width: 90px;
+  height: 13px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    ellipse,
+    rgba(32, 26, 42, 0.22),
+    rgba(32, 26, 42, 0.11) 48%,
+    transparent 76%
+  );
+  filter: blur(4px);
+  pointer-events: none;
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
+}
+body.dragging #groundShadow {
+  opacity: 0.45;
+  transform: translate(-50%, -50%) scale(0.8);
+}
+#petStatus {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 10px;
+  padding: 12px 16px;
+  background: #fffcf7;
+  box-shadow: 0 3px 18px #302a2820;
+  max-width: calc(100% - 32px);
+}
+#petMenu {
+  position: fixed;
+  z-index: 3;
+  width: 190px;
+  padding: 6px;
+  background: #fffcf7;
+  border: 1px solid #e4dcd2;
+  border-radius: 12px;
+  box-shadow: 0 8px 28px #302a2826;
+  transform-origin: top left;
+  animation: menu-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+#petMenu button {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: #302a28;
+  text-align: left;
+  font: inherit;
+  padding: 11px 12px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition:
+    color 130ms ease,
+    background 130ms ease;
+}
+#petMenu button:hover,
+#petMenu button:focus-visible {
+  background: #a64f22;
+  color: white;
+}
+#previewToolbar {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  gap: 10px;
+}
+#previewToolbar a,
+#previewToolbar button {
+  padding: 10px 14px;
+  background: #fffcf7;
+  border: 1px solid #e4dcd2;
+  border-radius: 9px;
+  color: #302a28;
+  text-decoration: none;
+  font: inherit;
+  cursor: pointer;
+  transition: transform 150ms ease;
+}
+#previewToolbar a:hover,
+#previewToolbar button:hover {
+  transform: translateY(-2px);
+}
+body.preview {
+  background: #ece8e2;
+  background-image:
+    linear-gradient(90deg, #e1dcd5 1px, transparent 1px),
+    linear-gradient(#e1dcd5 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+body.preview #petSurface {
+  inset: auto auto 8% 50%;
+  width: min(calc(360px * var(--pet-scale, 1)), 90vw);
+  height: min(calc(540px * var(--pet-scale, 1)), 80vh);
+  transform: translateX(-50%);
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
