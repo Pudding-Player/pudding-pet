@@ -41,8 +41,7 @@ pnpm exec node scripts/serve.mjs
 | `desktop/`        | Windows 桌面窗口宿主                   |
 | `plugins/`        | 声明式交互配置                         |
 | `assets/models/`  | 实际加载的模型及 VTube Studio 格式     |
-| `assets/artwork/` | 绘画工程、参考图和生成原件             |
-| `scripts/`        | 构建、发布和模型制作入口               |
+| `scripts/`        | 网页、桌面程序的构建与发布入口         |
 
 ## 许可与来源
 
