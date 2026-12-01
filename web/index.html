@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pudding Pet</title>
+    <style>
+      {{STYLES}}
+    </style>
+  </head>
+  <body>
+    <!-- Shared 24px outline geometry follows the product's existing icon family. -->
+    <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <symbol id="icon-play" viewBox="0 0 24 24">
+          <path d="M8 5.5 18.5 12 8 18.5Z" />
+        </symbol>
+        <symbol id="icon-pause" viewBox="0 0 24 24">
+          <rect x="6.5" y="5" width="3.5" height="14" rx=".8" />
+          <rect x="14" y="5" width="3.5" height="14" rx=".8" />
+        </symbol>
+        <symbol id="icon-replay" viewBox="0 0 24 24">
+          <path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v4h-4" />
+        </symbol>
+        <symbol id="icon-panel" viewBox="0 0 24 24">
+          <rect x="3.5" y="5" width="17" height="14" rx="2" />
+          <path d="M15 5v14" />
+        </symbol>
+        <symbol id="icon-reset" viewBox="0 0 24 24">
+          <path d="M8 4H4v4M16 4h4v4M4 16v4h4M20 16v4h-4" />
+          <circle cx="12" cy="12" r="2.5" />
+        </symbol>
+      </defs>
+    </svg>
+    <header class="viewer-header">
+      <div class="identity">
+        <img src="{{AVATAR}}" alt="" />
+        <h1>Pudding Pet</h1>
+      </div>
+      <div class="playback-controls" aria-label="播放控制">
+        <button class="button playback-button" id="play" disabled>
+          <svg class="icon" aria-hidden="true">
+            <use id="playIcon" href="#icon-play" />
+          </svg>
+          <span id="playLabel">播放</span>
+        </button>
+        <button
+          class="button icon-button"
+          id="replay"
+          aria-label="重播动作"
+          title="重播动作"
+          disabled
+        >
+          <svg class="icon" aria-hidden="true"><use href="#icon-replay" /></svg>
+        </button>
+      </div>
+      <button
+        class="button panel-toggle"
+        id="panelToggle"
+        aria-controls="inspector"
+        aria-expanded="true"
+      >
+        <svg class="icon" aria-hidden="true"><use href="#icon-panel" /></svg>
+        <span>动作与视图</span>
+      </button>
+    </header>
+    <main class="workspace" id="workspace">
+      <section class="stage" id="stage" data-background="light" aria-label="模型画布">
+        <canvas
+          id="canvas"
+          tabindex="0"
+          aria-label="桑多涅模型。方向键平移，加减键缩放，数字零复位，空格播放或暂停。"
+        ></canvas>
+        <div class="canvas-status" id="status" role="status" aria-live="polite">
+          <div class="status-content">
+            <p id="statusText">正在打开模型…</p>
+            <button class="button" id="retry" hidden>重新打开</button>
+          </div>
+        </div>
+        <p class="gesture-hint">滚轮缩放 · 拖动平移</p>
+      </section>
+      <aside class="inspector" id="inspector" aria-label="动作与视图设置">
+        <fieldset class="control-section">
+          <legend>动作</legend>
+          <div class="choice-group motion-choices" id="motions" data-columns="2"></div>
+        </fieldset>
+        <fieldset class="control-section" id="expressionSection" hidden>
+          <legend>表情</legend>
+          <div class="choice-group motion-choices" id="expressions" data-columns="2"></div>
+        </fieldset>
+        <fieldset class="control-section view-section">
+          <legend>视图</legend>
+          <div class="field">
+            <span class="field-label" id="backgroundLabel">背景</span>
+            <div
+              class="choice-group background-choices"
+              id="backgrounds"
+              role="radiogroup"
+              aria-labelledby="backgroundLabel"
+              data-columns="3"
+            ></div>
+          </div>
+          <div class="field">
+            <div class="field-heading">
+              <label class="field-label" for="zoom">缩放</label
+              ><output id="zoomValue" for="zoom">100%</output>
+            </div>
+            <input class="range" id="zoom" type="range" min="55" max="200" step="1" value="100" />
+          </div>
+          <button class="button reset-button" id="reset">
+            <svg class="icon" aria-hidden="true"><use href="#icon-reset" /></svg>复位视图
+          </button>
+          <label class="toggle-row"
+            ><span>鼠标跟随</span
+            ><span class="switch"
+              ><input id="follow" type="checkbox" /><span
+                class="switch-track"
+                aria-hidden="true"
+              ></span></span
+          ></label>
+        </fieldset>
+      </aside>
+    </main>
+    <script type="application/json" id="modelMetadata">
+      {{METADATA}}
+    </script>
+    <script type="module" src="./viewer.js"></script>
+  </body>
+</html>

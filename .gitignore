@@ -1,0 +1,13 @@
+node_modules/
+target/
+dist/
+desktop/bin/
+desktop/obj/
+__pycache__/
+*.user
+*.log
+.DS_Store
+# Local model authoring library; runtime assets are tracked separately.
+assets/artwork/
+assets/models/sandrone/vtube/
+scripts/authoring/

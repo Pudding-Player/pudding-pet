@@ -1,0 +1,34 @@
+{
+  "motions": [
+    {
+      "id": "PetIdle",
+      "duration": 6.0,
+      "loop": true
+    },
+    {
+      "id": "Greeting",
+      "duration": 3.2,
+      "loop": false
+    },
+    {
+      "id": "Curious",
+      "duration": 3.2,
+      "loop": false
+    },
+    {
+      "id": "Cheer",
+      "duration": 3.2,
+      "loop": false
+    },
+    {
+      "id": "Bow",
+      "duration": 3.2,
+      "loop": false
+    },
+    {
+      "id": "Doze",
+      "duration": 4.2,
+      "loop": false
+    }
+  ]
+}
