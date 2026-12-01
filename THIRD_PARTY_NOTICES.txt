@@ -1,3 +1,7 @@
+Microsoft Visual C++ Runtime
+Copyright Microsoft Corporation. Application-local vcruntime140.dll is supplied from the Microsoft Visual Studio 2022 redistributable components.
+https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files
+
                     GNU GENERAL PUBLIC LICENSE
                        Version 3, 29 June 2007
 

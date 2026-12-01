@@ -46,6 +46,7 @@ internal sealed class PetWindow : Form
         Text = "Pudding Pet";
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
+        StartPosition = FormStartPosition.Manual;
         AutoScaleMode = AutoScaleMode.None;
         renderer = new PetRenderer();
         interactions = new PetInteractions(renderer, store);
@@ -308,7 +309,9 @@ internal sealed class PetWindow : Form
             surface!.Save(Path.Combine(verificationDirectory!, "native-pet.png"));
             verificationBackdrop = new Form { FormBorderStyle = FormBorderStyle.None, ShowInTaskbar = false, StartPosition = FormStartPosition.Manual,
                 Bounds = new Rectangle(Left - 20, Top - 20, Width + 40, Height + 40), TopMost = true, BackColor = Color.FromArgb(235, 232, 226) };
-            verificationBackdrop.Show(); Owner = verificationBackdrop; BringToFront(); await Task.Delay(150);
+            verificationBackdrop.Show();
+            NativeMethods.SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x53);
+            await Task.Delay(150);
             var desktopHasCharacter = false;
             using (var bitmap = new Bitmap(Width, Height))
             {
@@ -320,6 +323,21 @@ internal sealed class PetWindow : Form
                 { var color = bitmap.GetPixel(x, y); if (Math.Abs(color.R - 235) + Math.Abs(color.G - 232) + Math.Abs(color.B - 226) > 50) painted++; }
                 desktopHasCharacter = painted > 1000;
                 bitmap.Save(Path.Combine(verificationDirectory!, "native-desktop.png"));
+            }
+            verificationBackdrop.BackColor = Color.FromArgb(43, 58, 76);
+            verificationBackdrop.Refresh(); await Task.Delay(150);
+            var perPixelTransparencyVerified = true;
+            using (var bitmap = new Bitmap(Width, Height))
+            {
+                using var graphics = Graphics.FromImage(bitmap); var destination = graphics.GetHdc(); var screen = NativeMethods.GetDC(IntPtr.Zero);
+                try { var origin = PointToScreen(Point.Empty); NativeMethods.BitBlt(destination, 0, 0, Width, Height, screen, origin.X, origin.Y, 0x40CC0020); }
+                finally { NativeMethods.ReleaseDC(IntPtr.Zero, screen); graphics.ReleaseHdc(destination); }
+                foreach (var corner in new[] { new Point(4,4),new Point(Width-5,4),new Point(4,Height-5),new Point(Width-5,Height-5) })
+                {
+                    var color = bitmap.GetPixel(corner.X,corner.Y);
+                    perPixelTransparencyVerified &= surface!.AlphaAt(corner.X,corner.Y)==0 && Math.Abs(color.R-43)+Math.Abs(color.G-58)+Math.Abs(color.B-76)<10;
+                }
+                bitmap.Save(Path.Combine(verificationDirectory!, "native-transparency.png"));
             }
             var point = new Point(ClientSize.Width / 2, ClientSize.Height / 2);
             var packed = new IntPtr((point.Y << 16) | (point.X & 0xffff));
@@ -341,8 +359,8 @@ internal sealed class PetWindow : Form
             await settingsBrowser!.CoreWebView2.ExecuteScriptAsync("document.getElementById('closeSettings').click()");
             for (var attempt = 0; attempt < 80 && settingsWindow is not null; attempt++) await Task.Delay(50);
             var saved = JsonSerializer.Deserialize<PetConfiguration>(File.ReadAllText(Path.Combine(store.DirectoryPath, "config.json")), ConfigurationStore.Json)!;
-            var success = fps >= 25 && desktopHasCharacter && clicked && pluginImport && transparentInput && saved.Scale == config.Scale && settingsWindow is null;
-            File.WriteAllText(Path.Combine(verificationDirectory!, "native-review.json"), JsonSerializer.Serialize(new { success, processId = Environment.ProcessId, backend = "Win32 per-pixel alpha / native P2L / Skia", renderFps = fps, desktopHasCharacter, meshes = renderer.MeshCount, clicked, pluginImport, transparentInput, configurationReadBack = saved.Scale == config.Scale, settingsClosedThroughBridge = settingsWindow is null }, ConfigurationStore.Json));
+            var success = fps >= 25 && desktopHasCharacter && perPixelTransparencyVerified && clicked && pluginImport && transparentInput && saved.Scale == config.Scale && settingsWindow is null;
+            File.WriteAllText(Path.Combine(verificationDirectory!, "native-review.json"), JsonSerializer.Serialize(new { success, processId = Environment.ProcessId, backend = "Win32 per-pixel alpha / native P2L / Skia", renderFps = fps, desktopHasCharacter, perPixelTransparencyVerified, meshes = renderer.MeshCount, clicked, pluginImport, transparentInput, configurationReadBack = saved.Scale == config.Scale, settingsClosedThroughBridge = settingsWindow is null }, ConfigurationStore.Json));
             ExitCode = success ? 0 : 1; Close();
         }
         catch (Exception exception) { Fail(exception); }

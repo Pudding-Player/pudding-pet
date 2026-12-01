@@ -27,7 +27,7 @@
 
 从 [Releases](https://github.com/Pudding-Player/pudding-pet/releases/latest) 下载 Windows 压缩包，完整解压后双击 **PuddingPet.exe**。程序自带 .NET 运行环境，角色通过原生逐像素 Alpha 窗口显示，脚边有独立软阴影。
 
-<img src="docs/media/desktop.png" width="260" alt="Windows 桌宠实际截图" align="right" />
+<img src="docs/media/desktop.png?v=0.1.1" width="260" alt="Windows 桌宠透明画面" align="right" />
 
 | 操作           | 响应                     |
 | -------------- | ------------------------ |

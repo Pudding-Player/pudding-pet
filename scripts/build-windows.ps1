@@ -56,8 +56,16 @@ try {
         $destination = Join-Path $distribution 'PuddingPet'
         $inventoryPath = Join-Path $distribution "PuddingPet-$version-release.json"
         if (Test-Path -LiteralPath $destination) {
-            if (-not (Test-Path -LiteralPath $inventoryPath)) { throw 'Existing desktop output has no verified inventory' }
-            $previous = Get-Content -LiteralPath $inventoryPath -Raw | ConvertFrom-Json
+            $previousPath = $inventoryPath
+            if (-not (Test-Path -LiteralPath $previousPath)) {
+                $candidates = @(Get-ChildItem -LiteralPath $distribution -Filter 'PuddingPet-*-release.json' -File | Where-Object {
+                    $entry = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
+                    $entry.format -eq 'directory' -and $entry.folder -eq 'PuddingPet'
+                })
+                if ($candidates.Count -ne 1) { throw 'Existing desktop output has no unique verified inventory' }
+                $previousPath = $candidates[0].FullName
+            }
+            $previous = Get-Content -LiteralPath $previousPath -Raw | ConvertFrom-Json
             $actual = @(Get-ChildItem -LiteralPath $destination -File -Recurse)
             if ($previous.format -ne 'directory' -or $actual.Count -ne $previous.files.Count) { throw 'Desktop output contains unknown files' }
             foreach ($item in $previous.files) {
@@ -67,6 +75,10 @@ try {
             if (-not (Test-Path -LiteralPath 'E:\tools\Remove-Directory.ps1')) { throw "Use the local cleanup channel for $destination" }
             & E:\tools\Remove-Directory.ps1 -Path $destination -Json
             if ($LASTEXITCODE -ne 0 -or (Test-Path -LiteralPath $destination)) { throw 'Desktop output cleanup failed' }
+            if ($previousPath -ne $inventoryPath) {
+                & E:\tools\Remove-Directory.ps1 -Path $previousPath -Json
+                if ($LASTEXITCODE -ne 0 -or (Test-Path -LiteralPath $previousPath)) { throw 'Previous desktop inventory cleanup failed' }
+            }
         }
         Write-Output "Final desktop output: $destination; retain after delivery. Moving verified publish staging within the repository."
         if ([IO.Path]::GetFullPath($destination) -ne (Join-Path $root 'dist\PuddingPet') -or [IO.Path]::GetFullPath($publish) -ne (Join-Path $root 'target\desktop\publish')) { throw 'Desktop output scope mismatch' }
