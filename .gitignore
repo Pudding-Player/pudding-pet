@@ -1,6 +1,8 @@
 node_modules/
 target/
 dist/
+/Cargo.lock
+/pnpm-lock.yaml
 __pycache__/
 *.user
 *.log

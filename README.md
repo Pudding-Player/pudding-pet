@@ -53,7 +53,7 @@
 需要 Node.js 24 和 pnpm 11。
 
 ```sh
-pnpm install --frozen-lockfile
+pnpm install --no-frozen-lockfile
 pnpm run build
 pnpm exec node scripts/serve.mjs
 ```

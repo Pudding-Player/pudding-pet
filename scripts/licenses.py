@@ -5,8 +5,11 @@ from pathlib import Path
 import subprocess
 
 root = Path(__file__).resolve().parents[1]
+arguments = ["cargo", "metadata", "--format-version", "1", "--filter-platform", "x86_64-pc-windows-msvc"]
+if (root / "Cargo.lock").exists():
+    arguments.append("--locked")
 metadata = json.loads(subprocess.check_output(
-    ["cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", "x86_64-pc-windows-msvc"],
+    arguments,
     cwd=root, text=True,
 ))
 used = {node["id"] for node in metadata["resolve"]["nodes"]}

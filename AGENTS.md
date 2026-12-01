@@ -6,6 +6,7 @@
 - 构建、运行验证、截图和工具临时文件统一归 `target/`，不得写入系统或用户 Temp。任务临时资源归 `target/.tmp/<功能>/`，使用后清理；运行数据使用 `%LOCALAPPDATA%/PuddingPet/`，验证时指定项目内隔离目录。
 - 最终交付物仅放 `dist/`，稳定命名并覆盖。Windows 只交付 `PuddingPet-<版本>-windows-x64.exe` 单文件及对应校验、发布清单，不附带运行库目录或同内容 ZIP。制作资料可保留为本机 `dist/PuddingPet-<版本>-artwork.zip`，不提交 Git。网页构建输出为 `target/site/`，Windows 程序输出为 Cargo 标准 `target/release/`，中间缓存复用用户 Cargo 全局配置。
 - JavaScript 仅使用 pnpm，复用本机 E 盘共享仓库；不提交 node_modules、构建缓存、用户配置、凭据和调试截图。
+- `Cargo.lock`、`pnpm-lock.yaml` 只在本机保留，不跟踪到 Git；首次检出允许工具生成本机锁文件，构建入口不得依赖仓库内已有锁文件。临时验证与制作缓存随任务清理，可复用的共享依赖缓存保留。
 - 发布和 Pages 部署只通过手动触发的 GitHub Actions，不因推送自动发布。用户明确要求发布时可手动触发并跟踪到完成。
 - 不新增测试或运行测试命令，除非用户明确要求。执行必要的构建、真实网页和原生宿主验证，不能互相冒充。
 - 保留二维绘画笔触，禁止给角色添加油亮或 3D 材质；脚边阴影是独立的柔和投影。

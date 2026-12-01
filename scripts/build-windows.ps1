@@ -16,7 +16,9 @@ try {
     $cargo = Get-Content Cargo.toml -Raw
     $cargoVersion = [regex]::Match($cargo, '(?m)^version\s*=\s*"([^"]+)"').Groups[1].Value
     if ($version -ne $cargoVersion) { throw 'Package and desktop versions differ' }
-    & cargo build --locked --release --bin PuddingPet
+    $cargoArguments = @('build', '--release', '--bin', 'PuddingPet')
+    if (Test-Path -LiteralPath 'Cargo.lock') { $cargoArguments += '--locked' }
+    & cargo @cargoArguments
     if ($LASTEXITCODE -ne 0) { throw 'Desktop build failed' }
     $source = Join-Path $root 'target/release/PuddingPet.exe'
     if (-not (Test-Path -LiteralPath $source)) { throw 'Desktop executable missing' }
