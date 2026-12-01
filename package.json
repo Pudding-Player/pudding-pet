@@ -1,13 +1,13 @@
 {
   "name": "pudding-pet",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "license": "GPL-3.0-only",
   "packageManager": "pnpm@11.22.0",
   "scripts": {
     "build": "node scripts/build-site.mjs",
-    "desktop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows.ps1 -Desktop"
+    "desktop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows.ps1"
   },
   "devDependencies": {
     "prettier": "3.6.0"

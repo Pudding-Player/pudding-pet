@@ -1,8 +1,6 @@
 node_modules/
 target/
 dist/
-desktop/bin/
-desktop/obj/
 __pycache__/
 *.user
 *.log

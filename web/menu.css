@@ -1,0 +1,55 @@
+html,
+body {
+  background: var(--surface);
+  border-radius: 12px;
+}
+.pet-menu {
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  transform: translateY(-5px);
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease;
+}
+.pet-menu.ready {
+  opacity: 1;
+  transform: translateY(0);
+}
+.pet-menu.closing {
+  opacity: 0;
+  transform: translateY(3px);
+  pointer-events: none;
+}
+.pet-menu button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+  color: var(--ink);
+  font-size: 15px;
+  cursor: pointer;
+  transition:
+    color 130ms ease,
+    background 130ms ease,
+    transform 130ms ease;
+}
+.pet-menu button:hover,
+.pet-menu button:focus-visible {
+  background: var(--accent);
+  color: white;
+  outline: none;
+}
+.pet-menu button:active {
+  transform: scale(0.97);
+}
+.menu-separator {
+  height: 1px;
+  background: var(--line);
+  margin: 5px 8px;
+}

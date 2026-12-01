@@ -1,6 +1,6 @@
 import { validatePlugin } from "./interactions.js";
 
-export const nativeHost = Boolean(window.chrome?.webview);
+export const nativeHost = Boolean(window.ipc || window.chrome?.webview);
 const storageKey = "pudding-pet.config.v1";
 const pluginKey = "pudding-pet.plugins.v1";
 const requests = new Map();
@@ -14,12 +14,14 @@ export function hostRequest(type, payload = {}) {
       reject(new Error("桌面窗口未响应，请重新打开设置。"));
     }, 8000);
     requests.set(id, { resolve, reject, timeout });
-    window.chrome.webview.postMessage({ type, id, ...payload });
+    const message = { type, id, ...payload };
+    if (window.ipc) window.ipc.postMessage(JSON.stringify(message));
+    else window.chrome.webview.postMessage(message);
   });
 }
 
 if (nativeHost) {
-  window.chrome.webview.addEventListener("message", ({ data }) => {
+  window.__petHostReceive = (data) => {
     if (data.type === "response" && requests.has(data.id)) {
       const request = requests.get(data.id);
       clearTimeout(request.timeout);
@@ -29,7 +31,9 @@ if (nativeHost) {
     } else {
       window.dispatchEvent(new CustomEvent("pet:host", { detail: data }));
     }
-  });
+  };
+  if (!window.ipc)
+    window.chrome.webview.addEventListener("message", ({ data }) => window.__petHostReceive(data));
 }
 
 export class ConfigStore extends EventTarget {
@@ -67,9 +71,11 @@ export class ConfigStore extends EventTarget {
       .map(validatePlugin)
       .filter((plugin) => !bundled.some((item) => item.id === plugin.id));
     this.config = this.normalize(config);
+    this.pendingConfig = false;
+    this.saving = null;
     window.addEventListener("pet:host", ({ detail }) => {
       if (detail.type !== "config-changed") return;
-      this.config = this.normalize(detail.config);
+      if (!this.saving) this.config = this.normalize(detail.config);
       if (detail.plugins) this.imported = detail.plugins.map(validatePlugin);
       this.dispatchEvent(new Event("change"));
     });
@@ -107,20 +113,37 @@ export class ConfigStore extends EventTarget {
 
   async save(patch) {
     const config = this.normalize({ ...this.config, ...patch });
+    this.config = config;
+    this.dispatchEvent(new Event("change"));
     if (nativeHost) {
-      const response = await hostRequest("save-config", { config });
-      this.config = this.normalize(response.config);
+      this.pendingConfig = true;
+      // Keep the newest drag value while one native write is in flight.
+      this.saving ??= this.flushNative();
+      return this.saving;
     } else {
       localStorage.setItem(storageKey, JSON.stringify(config));
-      this.config = config;
     }
-    this.dispatchEvent(new Event("change"));
+  }
+
+  async flushNative() {
+    try {
+      while (this.pendingConfig) {
+        await new Promise(requestAnimationFrame);
+        this.pendingConfig = false;
+        const response = await hostRequest("save-config", { config: this.config });
+        if (!this.pendingConfig) this.config = this.normalize(response.config);
+      }
+      this.dispatchEvent(new Event("change"));
+    } finally {
+      this.saving = null;
+    }
   }
 
   async importPlugin(value) {
     const plugin = validatePlugin(value);
     if (plugin.id.startsWith("pudding.")) throw new Error("请为自定义插件使用独立的标识。");
     if (nativeHost) {
+      await this.saving;
       const response = await hostRequest("import-plugin", { plugin });
       this.config = this.normalize(response.config);
       this.imported = response.plugins.map(validatePlugin);

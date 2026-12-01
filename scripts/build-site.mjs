@@ -17,7 +17,14 @@ for (const directory of ["web", "plugins"]) {
     if ((await fs.stat(source)).isFile()) hash.update(await fs.readFile(source));
   }
 }
-hash.update(await fs.readFile(path.join(root, "assets/models/sandrone/avatar.p2lrt")));
+for (const input of [
+  "assets/models/sandrone/avatar.p2lrt",
+  "assets/models/sandrone/pet.json",
+  "assets/runtime/p2l_runtime.wasm",
+  "assets/ui/avatar.png",
+]) {
+  hash.update(await fs.readFile(path.join(root, input)));
+}
 const revision = hash.digest("hex").slice(0, 12);
 const versioned = (url) => `${url}?v=${revision}`;
 const versionHtml = (text) => text.replace(/((?:src|href)="\.\/[^"?#]+)(")/g, `$1?v=${revision}$2`);

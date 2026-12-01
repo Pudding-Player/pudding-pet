@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pudding Pet 菜单</title>
+    <link rel="stylesheet" href="./viewer.css" />
+    <link rel="stylesheet" href="./menu.css" />
+  </head>
+  <body>
+    <nav class="pet-menu" role="menu" aria-label="桌宠操作">
+      <button role="menuitem" data-action="greet">挥手</button>
+      <button role="menuitem" data-action="settings">桌宠设置</button>
+      <button role="menuitem" data-action="recover">恢复鼠标操作</button>
+      <button role="menuitem" data-action="reset">回到屏幕边缘</button>
+      <div class="menu-separator" role="separator"></div>
+      <button role="menuitem" data-action="quit">退出</button>
+    </nav>
+    <script type="module" src="./menu.js"></script>
+  </body>
+</html>

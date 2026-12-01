@@ -73,11 +73,18 @@ function render() {
   renderPlugins();
 }
 
-document.getElementById("closeSettings").addEventListener("click", () => {
-  if (nativeHost) hostRequest("close-settings").catch(showError);
-  else {
-    window.close();
-    if (!window.closed) window.location.href = "./pet.html";
+const closePet = document.getElementById("closePet");
+if (!nativeHost) closePet.textContent = "返回桌宠";
+closePet.addEventListener("click", async () => {
+  if (nativeHost) {
+    try {
+      await store.saving;
+      await hostRequest("close-pet");
+    } catch (error) {
+      showError(error);
+    }
+  } else {
+    window.location.href = "./pet.html";
   }
 });
 document
@@ -108,8 +115,8 @@ window.__settingsReady = (async () => {
       const input = document.getElementById(id);
       input.addEventListener("input", () => {
         document.getElementById(id + "Value").textContent = input.value + suffix;
+        save({ [id]: Number(input.value) / factor });
       });
-      input.addEventListener("change", () => save({ [id]: Number(input.value) / factor }));
     }
     for (const id of ["topmost", "snap", "clickThrough", "follow"]) {
       document

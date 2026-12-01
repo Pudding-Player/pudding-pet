@@ -11,15 +11,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 11.22.0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
+      - uses: dtolnay/rust-toolchain@stable
       - name: Build the portable desktop pet
         shell: pwsh
         run: ./scripts/build-windows.ps1
@@ -30,11 +22,13 @@ jobs:
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           $manifest = Get-Content "dist/PuddingPet-$version-release.json" -Raw | ConvertFrom-Json
-          $archive = "dist/$($manifest.file)"
-          if ((Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $manifest.sha256) { throw 'Package checksum mismatch' }
+          $executable = "dist/$($manifest.file)"
+          if ((Get-FileHash $executable -Algorithm SHA256).Hash.ToLowerInvariant() -ne $manifest.sha256) { throw 'Package checksum mismatch' }
           @"
           透明置顶桌宠，可拖动摆放并保存位置。支持部位点击、双击响应、JSON 互动插件和脚边软阴影。
 
-          下载 Windows 压缩包，完整解压后打开 PuddingPet.exe。内含 .NET 运行环境，设置页面使用系统的 Microsoft Edge WebView2 Runtime。
+          下载 Windows EXE，直接打开。模型和当前角色的头部图标已内嵌，约 11 MB 单文件。菜单与设置使用系统的 Microsoft Edge WebView2 Runtime。
+
+          设置滑块拖动时实时生效，右键与托盘共用完整样式的菜单。标题栏关闭设置，页内“关闭桌宠”退出程序。
           "@ | Set-Content target/release-notes.md -Encoding UTF8
-          gh release create "v$version" $archive "$archive.sha256" "dist/PuddingPet-$version-release.json" --target "${{ github.sha }}" --title "Pudding Pet $version" --notes-file target/release-notes.md
+          gh release create "v$version" $executable "$executable.sha256" "dist/PuddingPet-$version-release.json" --target "${{ github.sha }}" --title "Pudding Pet $version" --notes-file target/release-notes.md

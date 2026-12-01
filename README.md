@@ -25,7 +25,7 @@
 
 ## Windows 桌宠
 
-从 [Releases](https://github.com/Pudding-Player/pudding-pet/releases/latest) 下载 Windows 压缩包，完整解压后双击 **PuddingPet.exe**。程序自带 .NET 运行环境，角色通过原生逐像素 Alpha 窗口显示，脚边有独立软阴影。
+从 [Releases](https://github.com/Pudding-Player/pudding-pet/releases/latest) 下载 **Windows EXE**，双击即可摆放。模型、插件默认配置和头部图标均内嵌于单个程序，角色通过原生逐像素 Alpha 窗口显示，脚边有独立软阴影。
 
 <img src="docs/media/desktop.png?v=0.1.1" width="260" alt="Windows 桌宠透明画面" align="right" />
 
@@ -38,7 +38,7 @@
 | 双击           | 欢呼                     |
 | 右键或托盘菜单 | 打开设置、恢复操作或退出 |
 
-设置可以调整大小、置顶、边缘吸附、鼠标跟随和阴影。启用鼠标穿透后，可从托盘菜单或按 **Ctrl+Alt+P** 恢复操作。设置页面使用系统的 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
+设置可以实时调整大小、置顶、边缘吸附、鼠标跟随和阴影。标题栏关闭设置，页内“关闭桌宠”退出程序。启用鼠标穿透后，可从托盘菜单或按 **Ctrl+Alt+P** 恢复操作。菜单与设置使用系统的 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
 
 <br clear="right" />
 
@@ -60,7 +60,7 @@ pnpm exec node scripts/serve.mjs
 
 打开 `http://127.0.0.1:4173/`。网页构建结果在 `target/site/`，GitHub Pages 通过 Actions 中的 **Publish Pages** 手动部署。
 
-Windows 开发还需要 .NET 10 SDK。运行 `pnpm run desktop` 后，直接打开 `dist/PuddingPet/PuddingPet.exe`。Windows 下载包通过 **Publish Windows** 手动构建和发布。
+Windows 开发还需要 Rust MSVC 工具链和 Visual Studio C++ 构建工具。运行 `pnpm run desktop` 后，直接打开 `dist/PuddingPet-0.1.2-windows-x64.exe`。Windows 单文件程序通过 **Publish Windows** 手动构建和发布。
 
 | 目录       | 内容                                   |
 | ---------- | -------------------------------------- |
