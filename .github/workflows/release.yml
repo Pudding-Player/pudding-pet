@@ -1,6 +1,12 @@
 name: Publish Windows
+run-name: ${{ inputs.publish && 'Publish Windows release' || 'Build Windows package' }}
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a GitHub Release after building
+        type: boolean
+        default: true
 permissions:
   contents: write
 concurrency:
@@ -15,7 +21,18 @@ jobs:
       - name: Build the portable desktop pet
         shell: pwsh
         run: ./scripts/build-windows.ps1
+      - name: Upload Windows build
+        if: ${{ !inputs.publish }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: PuddingPet-windows-x64
+          path: |
+            dist/PuddingPet.exe
+            dist/PuddingPet.sha256
+            dist/PuddingPet.json
+          if-no-files-found: error
       - name: Publish the verified package inventory
+        if: ${{ inputs.publish }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}

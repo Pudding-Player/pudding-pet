@@ -66,7 +66,7 @@ pnpm exec node scripts/serve.mjs
 
 打开 `http://127.0.0.1:4173/`。网页构建结果在 `target/site/`，GitHub Pages 通过 Actions 中的 **Publish Pages** 手动部署。
 
-Windows 开发还需要 Rust MSVC 工具链和 Visual Studio C++ 构建工具。运行 `pnpm run desktop` 后，直接打开 `dist/PuddingPet.exe`。版本保存在 EXE 属性和 `PuddingPet.json`，校验文件为 `PuddingPet.sha256`。Windows 单文件程序通过 **Publish Windows** 手动构建和发布。
+Windows 开发还需要 Rust MSVC 工具链和 Visual Studio C++ 构建工具。运行 `pnpm run desktop` 后，直接打开 `dist/PuddingPet.exe`。版本保存在 EXE 属性和 `PuddingPet.json`，校验文件为 `PuddingPet.sha256`。Windows 单文件程序通过 **Publish Windows** 手动构建和发布。只构建时关闭 `publish`，可在对应的 Actions 记录下载 EXE 和校验文件。
 
 | 目录       | 内容                                   |
 | ---------- | -------------------------------------- |
