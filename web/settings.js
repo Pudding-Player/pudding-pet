@@ -125,6 +125,24 @@ window.__settingsReady = (async () => {
     }
     render();
     window.__petSettings = store;
+    if (nativeHost) {
+      const container = document.getElementById("motionList");
+      for (const motion of store.motionDefinitions.values()) {
+        if (motion.preview === false) continue;
+        const button = document.createElement("button");
+        button.className = "button";
+        button.textContent = motion.name || motion.id;
+        button.addEventListener("click", () =>
+          hostRequest("play-motion", { motion: motion.id }).catch(showError),
+        );
+        container.append(button);
+      }
+      document.getElementById("motionSection").hidden = false;
+      if (location.hash === "#motions")
+        document
+          .getElementById("motionSection")
+          .scrollIntoView({ behavior: "smooth", block: "start" });
+    }
     return true;
   } catch (error) {
     showError(error);

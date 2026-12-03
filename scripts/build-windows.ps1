@@ -25,9 +25,10 @@ try {
     if ($BuildOnly) { return }
     $distribution = Join-Path $root 'dist'
     New-Item -ItemType Directory -Path $distribution -Force | Out-Null
-    $name = "PuddingPet-$version-windows-x64.exe"
+    $name = 'PuddingPet.exe'
     $destination = Join-Path $distribution $name
-    $manifestPath = Join-Path $distribution "PuddingPet-$version-release.json"
+    $manifestPath = Join-Path $distribution 'PuddingPet.json'
+    $checksumPath = Join-Path $distribution 'PuddingPet.sha256'
     if (Test-Path -LiteralPath $destination) {
         if (-not (Test-Path -LiteralPath $manifestPath)) { throw 'Existing EXE has no verified inventory' }
         $previous = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
@@ -35,11 +36,13 @@ try {
     }
     Copy-Item -LiteralPath $source -Destination $destination -Force
     $hash = Get-ArtifactHash $destination
-    [IO.File]::WriteAllText("$destination.sha256", "$hash  $name`n", [Text.Encoding]::ASCII)
+    [IO.File]::WriteAllText($checksumPath, "$hash  $name`n", [Text.Encoding]::ASCII)
     $manifest = [ordered]@{
         product='Pudding Pet'; version=$version; platform='windows-x64'; format='single-executable'
         file=$name; bytes=(Get-Item -LiteralPath $destination).Length; sha256=$hash; selfContained=$true
         sourceCommit=(& git rev-parse HEAD); modelSha256=(Get-ArtifactHash (Join-Path $root 'assets/models/sandrone/avatar.p2lrt'))
+        sourceDirty=[bool](& git status --porcelain)
+        published=$false
     }
     $manifest | ConvertTo-Json | Set-Content -LiteralPath $manifestPath -Encoding UTF8
     Write-Output "Ready: $destination"

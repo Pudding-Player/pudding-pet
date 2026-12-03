@@ -4,7 +4,7 @@
 - `web/` 是网页预览和桌宠共用的界面与交互；`desktop/` 是 Windows 透明窗口宿主；`plugins/` 是声明式插件；Git 中的 `assets/` 只保留实际运行资产。
 - 绘画工程、生成原件和制作脚本仅保留为本机制作归档，需要继续制作时再恢复到已忽略的 `assets/artwork/`、`scripts/authoring/`；不提交到运行仓库。`docs/media/` 只保留 README 实际引用的预览图，不提交逐轮报告或调试视频。
 - 构建、运行验证、截图和工具临时文件统一归 `target/`，不得写入系统或用户 Temp。任务临时资源归 `target/.tmp/<功能>/`，使用后清理；运行数据使用 `%LOCALAPPDATA%/PuddingPet/`，验证时指定项目内隔离目录。
-- 最终交付物仅放 `dist/`，稳定命名并覆盖。Windows 只交付 `PuddingPet-<版本>-windows-x64.exe` 单文件及对应校验、发布清单，不附带运行库目录或同内容 ZIP。制作资料可保留为本机 `dist/PuddingPet-<版本>-artwork.zip`，不提交 Git。网页构建输出为 `target/site/`，Windows 程序输出为 Cargo 标准 `target/release/`，中间缓存复用用户 Cargo 全局配置。
+- 最终交付物仅放 `dist/`，稳定命名并覆盖。Windows 只交付 `PuddingPet.exe`、`PuddingPet.sha256` 和 `PuddingPet.json`，版本留在 EXE 属性和发布清单，不附带运行库目录或同内容 ZIP。制作资料可保留为本机 `dist/PuddingPet-artwork.zip` 及对应 `PuddingPet-artwork.sha256`，不提交 Git。网页构建输出为 `target/site/`，Windows 程序输出为 Cargo 标准 `target/release/`，中间缓存复用用户 Cargo 全局配置。
 - JavaScript 仅使用 pnpm，复用本机 E 盘共享仓库；不提交 node_modules、构建缓存、用户配置、凭据和调试截图。
 - `Cargo.lock`、`pnpm-lock.yaml` 只在本机保留，不跟踪到 Git；首次检出允许工具生成本机锁文件，构建入口不得依赖仓库内已有锁文件。临时验证与制作缓存随任务清理，可复用的共享依赖缓存保留。
 - 发布和 Pages 部署只通过手动触发的 GitHub Actions，不因推送自动发布。用户明确要求发布时可手动触发并跟踪到完成。
@@ -13,3 +13,4 @@
 - 按钮主题色表面使用白色文字或线条，交互和展开收起保留完整动效；不得添加关闭或弱化动画的分支。
 - 本机删除统一通过 `E:/tools/Remove-Directory.ps1`，核对范围、退出码及目标是否已不存在。不得删除未知进程或其他任务资源。
 - 桌宠设置滑块在 input 阶段连续同步，序列化并合并在途写入，不能等到松手才更新。右键与托盘共用已内嵌 CSS 的自定义菜单；不回退到缺少产品样式的系统菜单。标题栏关闭设置，页内“关闭桌宠”退出程序。
+- 新动作按可独立控制的组件制作：衣袖、手势、道具、书页和气泡符号分别成层；为遮挡区补全原画，再通过绑定组合，不把完整持物姿势压成单张补丁。

@@ -20,6 +20,7 @@ for (const directory of ["web", "plugins"]) {
 for (const input of [
   "assets/models/sandrone/avatar.p2lrt",
   "assets/models/sandrone/pet.json",
+  "assets/models/sandrone/metadata.json",
   "assets/runtime/p2l_runtime.wasm",
   "assets/ui/avatar.png",
 ]) {
@@ -29,6 +30,8 @@ const revision = hash.digest("hex").slice(0, 12);
 const versioned = (url) => `${url}?v=${revision}`;
 const versionHtml = (text) => text.replace(/((?:src|href)="\.\/[^"?#]+)(")/g, `$1?v=${revision}$2`);
 const metadata = JSON.parse(await read("assets/models/sandrone/metadata.json"));
+const manifest = JSON.parse(await read("assets/models/sandrone/pet.json"));
+metadata.displayOffsetY = manifest.displayOffsetY;
 metadata.runtime = versioned("./assets/avatar.p2lrt");
 metadata.wasm = versioned("./assets/p2l_runtime.wasm");
 let template = await read("web/index.html");
@@ -45,6 +48,7 @@ for (const [source, destination] of [
   ["assets/runtime/p2l_runtime.wasm", "assets/p2l_runtime.wasm"],
   ["assets/ui/avatar.png", "assets/avatar.png"],
   ["assets/models/sandrone/pet.json", "assets/pet.json"],
+  ["assets/models/sandrone/metadata.json", "assets/metadata.json"],
   ["web/pet.html", "pet.html"],
   ["web/pet.js", "pet.js"],
   ["web/pet.css", "pet.css"],
@@ -66,10 +70,11 @@ for (const [source, destination] of [
   } else if (source.endsWith(".html")) {
     await fs.writeFile(target, versionHtml(await read(source)));
   } else if (destination === "assets/pet.json") {
-    const manifest = JSON.parse(await read(source));
-    manifest.runtime = metadata.runtime;
-    manifest.wasm = metadata.wasm;
-    await fs.writeFile(target, JSON.stringify(manifest));
+    await fs.writeFile(target, JSON.stringify({
+      ...manifest,
+      runtime: metadata.runtime,
+      wasm: metadata.wasm,
+    }));
   } else {
     await fs.copyFile(path.join(root, source), target);
   }

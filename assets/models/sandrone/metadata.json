@@ -2,33 +2,99 @@
   "motions": [
     {
       "id": "PetIdle",
-      "duration": 6.0,
-      "loop": true
+      "duration": 8.4,
+      "loop": true,
+      "name": "自然待机"
     },
     {
       "id": "Greeting",
       "duration": 3.2,
-      "loop": false
+      "loop": false,
+      "name": "挥手"
     },
     {
       "id": "Curious",
-      "duration": 3.2,
-      "loop": false
+      "duration": 2.4,
+      "loop": false,
+      "name": "好奇"
     },
     {
       "id": "Cheer",
       "duration": 3.2,
-      "loop": false
+      "loop": false,
+      "name": "欢呼"
     },
     {
       "id": "Bow",
-      "duration": 3.2,
-      "loop": false
+      "duration": 2.25,
+      "loop": false,
+      "name": "提裙礼"
     },
     {
       "id": "Doze",
       "duration": 4.2,
-      "loop": false
+      "loop": false,
+      "name": "打盹"
+    },
+    {
+      "id": "Nod",
+      "duration": 1.45,
+      "loop": false,
+      "name": "点头"
+    },
+    {
+      "id": "ShakeHead",
+      "duration": 1.75,
+      "loop": false,
+      "name": "摇头"
+    },
+    {
+      "id": "Think",
+      "duration": 4.0,
+      "loop": false,
+      "name": "思考"
+    },
+    {
+      "id": "Listen",
+      "duration": 2.9,
+      "loop": false,
+      "name": "倾听"
+    },
+    {
+      "id": "Surprised",
+      "duration": 1.75,
+      "loop": false,
+      "name": "受惊"
+    },
+    {
+      "id": "Stretch",
+      "duration": 4.6,
+      "loop": false,
+      "name": "伸懒腰"
+    },
+    {
+      "id": "Dragged",
+      "duration": 2.4,
+      "loop": true,
+      "name": "被拎起"
+    },
+    {
+      "id": "Land",
+      "duration": 1.8,
+      "loop": false,
+      "name": "落地整理"
+    },
+    {
+      "id": "SipTea",
+      "duration": 7.2,
+      "loop": false,
+      "name": "喝茶"
+    },
+    {
+      "id": "ReadBook",
+      "duration": 8.4,
+      "loop": false,
+      "name": "看书"
     }
   ]
 }

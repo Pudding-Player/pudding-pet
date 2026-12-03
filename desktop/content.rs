@@ -3,6 +3,7 @@ pub const AVATAR: &[u8] = include_bytes!("../assets/ui/avatar.png");
 pub const MANIFEST: &str = include_str!("../assets/models/sandrone/pet.json");
 pub const INTERACTIONS: &str = include_str!("../plugins/interactions.json");
 pub const IDLE: &str = include_str!("../plugins/idle.json");
+pub const METADATA: &str = include_str!("../assets/models/sandrone/metadata.json");
 
 pub fn asset(path: &str) -> Option<(&'static [u8], &'static str)> {
     Some(match path {
@@ -23,6 +24,7 @@ pub fn asset(path: &str) -> Option<(&'static [u8], &'static str)> {
         "/interactions.js" => (include_bytes!("../web/interactions.js"), "text/javascript"),
         "/assets/avatar.png" => (AVATAR, "image/png"),
         "/assets/pet.json" => (MANIFEST.as_bytes(), "application/json"),
+        "/assets/metadata.json" => (METADATA.as_bytes(), "application/json"),
         "/plugins/interactions.json" => (INTERACTIONS.as_bytes(), "application/json"),
         "/plugins/idle.json" => (IDLE.as_bytes(), "application/json"),
         _ => return None,

@@ -1,5 +1,22 @@
 const events = new Set(["click", "doubleClick", "idle", "dragStart", "dragEnd"]);
-const motions = new Set(["PetIdle", "Greeting", "Curious", "Cheer", "Bow", "Doze"]);
+const motions = new Set([
+  "PetIdle",
+  "Greeting",
+  "Curious",
+  "Cheer",
+  "Bow",
+  "Doze",
+  "Nod",
+  "ShakeHead",
+  "Think",
+  "Listen",
+  "Surprised",
+  "Stretch",
+  "Dragged",
+  "Land",
+  "SipTea",
+  "ReadBook",
+]);
 const expressions = new Set(["smile", "sad", "angry", "surprised"]);
 
 export function validatePlugin(value) {
@@ -31,7 +48,8 @@ export function validatePlugin(value) {
       motion: rule.motion,
       motions: rule.motions,
       expression: rule.expression,
-      seconds: Math.max(0.5, Math.min(15, Number(rule.seconds) || 3.2)),
+      seconds:
+        rule.seconds == null ? undefined : Math.max(0.5, Math.min(15, Number(rule.seconds) || 3.2)),
     };
   });
   return {
@@ -67,6 +85,8 @@ export class Interactions extends EventTarget {
   }
 
   trigger(event, region) {
+    if (event === "dragStart") this.dragging = true;
+    if (event === "dragEnd") this.dragging = false;
     if (event !== "idle") this.lastInput = performance.now();
     for (const plugin of [...this.store.plugins].reverse()) {
       if (this.store.config.plugins[plugin.id] === false) continue;
@@ -74,13 +94,22 @@ export class Interactions extends EventTarget {
         (item) => item.event === event && (!item.region || item.region === region),
       );
       if (!rule) continue;
-      const motion = rule.motion ?? rule.motions?.[Math.floor(Math.random() * rule.motions.length)];
+      const options = [...new Set(rule.motions ?? [])];
+      const eligible =
+        event === "idle" && options.length > 1
+          ? options.filter((id) => id !== this.lastIdleMotion)
+          : options;
+      const motion = rule.motion ?? eligible[Math.floor(Math.random() * eligible.length)];
       if (motion) {
+        if (event === "idle") this.lastIdleMotion = motion;
         this.current = motion;
         this.player.play(motion);
       }
       this.player.expression(rule.expression ?? null);
-      this.activeUntil = performance.now() + rule.seconds * 1000;
+      const clip = this.store.motionDefinitions.get(motion);
+      const requested = rule.seconds ?? clip?.duration ?? 3.2;
+      const duration = clip && !clip.loop ? Math.min(clip.duration, requested) : requested;
+      this.activeUntil = performance.now() + duration * 1000;
       this.dispatchEvent(
         new CustomEvent("action", { detail: { plugin: plugin.id, event, region, motion } }),
       );
@@ -90,13 +119,17 @@ export class Interactions extends EventTarget {
   }
 
   update(now) {
-    if (this.activeUntil && now >= this.activeUntil) {
+    if (this.activeUntil && now >= this.activeUntil && !this.dragging) {
       this.activeUntil = 0;
       this.current = this.store.manifest.idleMotion;
       this.player.play(this.current);
       this.player.expression(null);
     }
-    if (!this.activeUntil && now - this.lastInput >= this.store.config.idleSeconds * 1000) {
+    if (
+      !this.activeUntil &&
+      !this.dragging &&
+      now - this.lastInput >= this.store.config.idleSeconds * 1000
+    ) {
       this.lastInput = now;
       this.trigger("idle");
     }

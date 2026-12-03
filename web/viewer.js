@@ -2,14 +2,6 @@ import { P2LPlayer, BLINK, BREATH, LOOK } from "./vendor/p2l.js";
 
 // The standalone viewer owns camera and playback state; the native player owns model evaluation.
 const modelMetadata = JSON.parse(document.getElementById("modelMetadata").textContent);
-const motionNames = {
-  PetIdle: "自然待机",
-  Greeting: "挥手",
-  Curious: "歪头",
-  Cheer: "欢呼",
-  Bow: "鞠躬",
-  Doze: "打盹",
-};
 const motionDefinitions = new Map(modelMetadata.motions.map((motion) => [motion.id, motion]));
 const viewerState = {
   phase: "loading",
@@ -183,10 +175,14 @@ function applyCamera() {
   viewerUi.zoom.value = String(Math.round(viewerState.zoom * 100));
   viewerUi.zoomValue.value = `${Math.round(viewerState.zoom * 100)}%`;
   if (!modelPlayer) return;
+  const scale = Math.min(
+    viewerUi.canvas.clientWidth / modelPlayer.width,
+    viewerUi.canvas.clientHeight / modelPlayer.height,
+  ) * viewerState.zoom;
   Object.assign(modelPlayer.view, {
     zoom: viewerState.zoom,
     x: viewerState.panX,
-    y: viewerState.panY,
+    y: viewerState.panY + (modelMetadata.displayOffsetY ?? 0) * modelPlayer.height * scale,
   });
   if (!viewerState.playing) drawCurrentFrame();
 }
@@ -231,10 +227,12 @@ function applyFollowing() {
 
 motionChoices = createChoices(
   document.getElementById("motions"),
-  modelMetadata.motions.map((motion, index) => ({
-    value: motion.id,
-    label: motionNames[motion.id] || `动作 ${index + 1}`,
-  })),
+  modelMetadata.motions
+    .filter((motion) => motion.preview !== false)
+    .map((motion) => ({
+      value: motion.id,
+      label: motion.name || motion.id,
+    })),
   "motion",
   chooseMotion,
   true,
@@ -348,9 +346,7 @@ viewerUi.canvas.addEventListener("keydown", (event) => {
     setPlaying(!viewerState.playing);
   }
 });
-new ResizeObserver(() => {
-  if (!viewerState.playing) drawCurrentFrame();
-}).observe(viewerUi.stage);
+new ResizeObserver(applyCamera).observe(viewerUi.stage);
 
 window.__viewerReady = (async () => {
   try {

@@ -26,7 +26,7 @@ enum UserEvent {
     Frame,
     Press(i32, i32, bool),
     Move(i32, i32),
-    Release,
+    Release { cancelled: bool },
     Menu,
     Recover,
     RestoreTray,
@@ -58,8 +58,12 @@ struct App {
     frames: u64,
     pressed: Option<Press>,
     dragging: bool,
+    drag_sample: Option<(i32, Instant)>,
+    drag_roll: f32,
+    drag_target_roll: f32,
     pending: Option<(Instant, Option<String>)>,
     last_input: f64,
+    last_idle_motion: Option<String>,
     active_until: f64,
     closing: Option<Instant>,
     verify: Option<PathBuf>,
@@ -85,8 +89,12 @@ impl App {
             frames: 0,
             pressed: None,
             dragging: false,
+            drag_sample: None,
+            drag_roll: 0.,
+            drag_target_roll: 0.,
             pending: None,
             last_input: 0.,
+            last_idle_motion: None,
             active_until: 0.,
             closing: None,
             verify,
@@ -113,7 +121,9 @@ impl App {
         } else {
             (
                 old.left + (old.right - old.left - w) / 2,
-                old.top + ((old.bottom - old.top - h) as f64 * 0.925).round() as i32,
+                old.top
+                    + ((old.bottom - old.top - h) as f64 * f64::from(self.renderer.ground_height()))
+                        .round() as i32,
             )
         };
         self.window.place(
@@ -174,21 +184,39 @@ impl App {
                 .iter()
                 .find(|r| r.event == event && (r.region.is_none() || r.region.as_deref() == region))
             {
-                if let Some(motion) = rule.motion.as_deref().or_else(|| {
-                    if rule.motions.is_empty() {
-                        None
-                    } else {
-                        Some(
-                            rule.motions
-                                [(self.clock.elapsed().as_nanos() as usize) % rule.motions.len()]
-                            .as_str(),
-                        )
-                    }
-                }) {
+                let mut options: Vec<_> = rule
+                    .motions
+                    .iter()
+                    .filter(|motion| {
+                        event != "idle"
+                            || rule.motions.len() == 1
+                            || self.last_idle_motion.as_ref() != Some(*motion)
+                    })
+                    .collect();
+                if options.is_empty() {
+                    options.extend(&rule.motions);
+                }
+                let motion = rule.motion.as_deref().or_else(|| {
+                    (!options.is_empty()).then(|| {
+                        options[(self.clock.elapsed().as_nanos() as usize) % options.len()].as_str()
+                    })
+                });
+                if let Some(motion) = motion {
                     self.renderer.play(motion);
+                    if event == "idle" {
+                        self.last_idle_motion = Some(motion.to_owned());
+                    }
                 }
                 self.renderer.expression(rule.expression.as_deref());
-                self.active_until = now + rule.seconds;
+                let clip = motion.and_then(config::motion_definition);
+                let requested = rule
+                    .seconds
+                    .or_else(|| clip.map(|clip| clip.duration))
+                    .unwrap_or(3.2);
+                let duration = clip
+                    .filter(|clip| !clip.looping)
+                    .map_or(requested, |clip| requested.min(clip.duration));
+                self.active_until = now + duration;
                 break;
             }
         }
@@ -204,12 +232,15 @@ impl App {
                 self.trigger("click", region.as_deref());
             }
         }
-        if self.active_until > 0. && now >= self.active_until {
+        if self.active_until > 0. && now >= self.active_until && !self.dragging {
             self.active_until = 0.;
             self.renderer.play("PetIdle");
             self.renderer.expression(None);
         }
-        if self.active_until == 0. && now - self.last_input >= self.store.current.idle_seconds {
+        if self.active_until == 0.
+            && !self.dragging
+            && now - self.last_input >= self.store.current.idle_seconds
+        {
             self.last_input = now;
             self.trigger("idle", None);
         }
@@ -219,6 +250,17 @@ impl App {
             self.renderer
                 .look((p.x - r.left) as f32, (p.y - r.top) as f32);
         }
+        let drag_recent = self.dragging
+            && self.drag_sample.is_some_and(|(_, when)| {
+                time.saturating_duration_since(when) < Duration::from_millis(120)
+            });
+        let drag_target = if drag_recent {
+            self.drag_target_roll
+        } else {
+            0.
+        };
+        self.drag_roll += (drag_target - self.drag_roll) * (1. - (-dt.clamp(0., 0.1) * 14.).exp());
+        self.renderer.drag_sway(self.drag_roll);
         self.renderer.render(
             &mut self.surface.pixels,
             self.surface.width,
@@ -376,9 +418,16 @@ impl App {
         );
         Ok(())
     }
-    fn open_settings(&mut self, target: &EventLoopWindowTarget<UserEvent>) -> Result<()> {
+    fn open_settings(
+        &mut self,
+        target: &EventLoopWindowTarget<UserEvent>,
+        motions: bool,
+    ) -> Result<()> {
         if let Some(s) = &self.settings {
             s.window.set_focus();
+            if motions {
+                s.view.evaluate_script("document.getElementById('motionSection')?.scrollIntoView({behavior:'smooth',block:'start'})")?;
+            }
             return Ok(());
         }
         let image = image::load_from_memory(content::AVATAR)?.into_rgba8();
@@ -419,7 +468,11 @@ impl App {
             } else {
                 "--disable-crash-reporter --no-first-run"
             })
-            .with_url("pet://localhost/settings.html");
+            .with_url(if motions {
+                "pet://localhost/settings.html#motions"
+            } else {
+                "pet://localhost/settings.html"
+            });
         let view = builder.build(&window)?;
         unsafe {
             view.controller()
@@ -452,7 +505,8 @@ impl App {
             }
             match msg["action"].as_str() {
                 Some("greet") => self.trigger("click", Some("body")),
-                Some("settings") => self.open_settings(target)?,
+                Some("settings") => self.open_settings(target, false)?,
+                Some("actions") => self.open_settings(target, true)?,
                 Some("recover") => self.recover()?,
                 Some("reset") => self.reset()?,
                 Some("quit") => {
@@ -466,6 +520,20 @@ impl App {
             match msg["type"].as_str() {
                 Some("get-config") => {
                     Ok(json!({"config":self.store.current,"plugins":self.store.imported}))
+                }
+                Some("play-motion") => {
+                    let motion = msg["motion"].as_str().ok_or("缺少动作标识。")?;
+                    if !config::MOTIONS.contains(&motion) {
+                        return Err("不支持这个动作。".into());
+                    }
+                    let duration = config::motion_definition(motion)
+                        .map(|clip| clip.duration)
+                        .ok_or("动作资料不完整。")?;
+                    self.renderer.play(motion);
+                    self.renderer.expression(None);
+                    self.last_input = self.clock.elapsed().as_secs_f64();
+                    self.active_until = self.last_input + duration;
+                    Ok(json!({"accepted":true,"motion":motion}))
                 }
                 Some("save-config") => {
                     self.save(serde_json::from_value(msg["config"].clone())?)?;
@@ -511,6 +579,8 @@ impl App {
                     region: self.region(x, y),
                     double,
                 });
+                self.drag_sample = Some((r.left + x, Instant::now()));
+                self.drag_target_roll = 0.;
             }
             UserEvent::Move(x, y) => {
                 if let Some(p) = &self.pressed {
@@ -524,6 +594,17 @@ impl App {
                         self.trigger("dragStart", region.as_deref());
                     }
                     if self.dragging {
+                        let time = Instant::now();
+                        let pointer_x = r.left + x;
+                        if let Some((previous_x, previous_time)) = self.drag_sample {
+                            let dt = time
+                                .saturating_duration_since(previous_time)
+                                .as_secs_f32()
+                                .max(0.008);
+                            self.drag_target_roll =
+                                (-(pointer_x - previous_x) as f32 / dt / 145.).clamp(-5., 5.);
+                        }
+                        self.drag_sample = Some((pointer_x, time));
                         self.window.place(
                             location.0 + dx,
                             location.1 + dy,
@@ -535,7 +616,8 @@ impl App {
                     }
                 }
             }
-            UserEvent::Release => {
+            UserEvent::Release { cancelled } => {
+                self.drag_sample = None;
                 if let Some(p) = self.pressed.take() {
                     if self.dragging {
                         self.dragging = false;
@@ -567,11 +649,12 @@ impl App {
                             self.store.current.click_through,
                         );
                         self.persist()?;
+                    } else if cancelled {
+                        self.pending = None;
                     } else if p.double {
                         self.trigger("doubleClick", p.region.as_deref());
                     } else {
-                        self.pending =
-                            Some((Instant::now() + Duration::from_millis(220), p.region));
+                        self.pending = Some((Instant::now() + native::double_click_delay(), p.region));
                     }
                 }
             }
@@ -589,14 +672,14 @@ impl App {
             UserEvent::Diagnostic(code) => {
                 if let Some(dir) = &self.verify {
                     match code {
-                        1 => self.open_settings(target)?,
+                        1 => self.open_settings(target, false)?,
                         2 => {
                             self.closing = Some(Instant::now());
                         }
                         3 => self.surface.save(&dir.join("native-pet.png"))?,
                         4 => self.report()?,
                         5 => self.open_menu(target)?,
-                        10..=15 => self.renderer.play(config::MOTIONS[(code - 10) as usize]),
+                        10..=25 => self.renderer.play(config::MOTIONS[(code - 10) as usize]),
                         _ => (),
                     }
                 }

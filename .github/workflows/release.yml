@@ -21,14 +21,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          $manifest = Get-Content "dist/PuddingPet-$version-release.json" -Raw | ConvertFrom-Json
+          $manifest = Get-Content 'dist/PuddingPet.json' -Raw | ConvertFrom-Json
           $executable = "dist/$($manifest.file)"
           if ((Get-FileHash $executable -Algorithm SHA256).Hash.ToLowerInvariant() -ne $manifest.sha256) { throw 'Package checksum mismatch' }
+          $manifest.published = $true
+          $manifest | ConvertTo-Json | Set-Content 'dist/PuddingPet.json' -Encoding utf8
           @"
           透明置顶桌宠，可拖动摆放并保存位置。支持部位点击、双击响应、JSON 互动插件和脚边软阴影。
 
-          下载 Windows EXE，直接打开。模型和当前角色的头部图标已内嵌，约 11 MB 单文件。菜单与设置使用系统的 Microsoft Edge WebView2 Runtime。
+          下载 PuddingPet.exe，直接打开。模型、动作、道具和头部图标已内嵌。菜单与设置使用系统的 Microsoft Edge WebView2 Runtime。
 
-          设置滑块拖动时实时生效，右键与托盘共用完整样式的菜单。标题栏关闭设置，页内“关闭桌宠”退出程序。
+          右键选择“动作与道具”，可播放点头、思考、喝茶、看书等动作。拖起与放下也会有对应反应。
           "@ | Set-Content target/release-notes.md -Encoding UTF8
-          gh release create "v$version" $executable "$executable.sha256" "dist/PuddingPet-$version-release.json" --target "${{ github.sha }}" --title "Pudding Pet $version" --notes-file target/release-notes.md
+          gh release create "v$version" $executable 'dist/PuddingPet.sha256' 'dist/PuddingPet.json' --target "${{ github.sha }}" --title "Pudding Pet $version" --notes-file target/release-notes.md

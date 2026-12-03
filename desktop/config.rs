@@ -1,6 +1,6 @@
 use crate::content;
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, fs, path::PathBuf};
+use std::{collections::BTreeMap, fs, path::PathBuf, sync::OnceLock};
 
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -62,8 +62,47 @@ impl Config {
     }
 }
 
-pub const MOTIONS: [&str; 6] = ["PetIdle", "Greeting", "Curious", "Cheer", "Bow", "Doze"];
+pub const MOTIONS: [&str; 16] = [
+    "PetIdle",
+    "Greeting",
+    "Curious",
+    "Cheer",
+    "Bow",
+    "Doze",
+    "Nod",
+    "ShakeHead",
+    "Think",
+    "Listen",
+    "Surprised",
+    "Stretch",
+    "Dragged",
+    "Land",
+    "SipTea",
+    "ReadBook",
+];
 pub const EXPRESSIONS: [&str; 4] = ["smile", "sad", "angry", "surprised"];
+#[derive(Deserialize)]
+pub struct MotionDefinition {
+    id: String,
+    pub duration: f64,
+    #[serde(rename = "loop")]
+    pub looping: bool,
+}
+
+pub fn motion_definition(id: &str) -> Option<&'static MotionDefinition> {
+    #[derive(Deserialize)]
+    struct Metadata {
+        motions: Vec<MotionDefinition>,
+    }
+    static METADATA: OnceLock<Metadata> = OnceLock::new();
+    METADATA
+        .get_or_init(|| {
+            serde_json::from_str(content::METADATA).expect("invalid embedded motion metadata")
+        })
+        .motions
+        .iter()
+        .find(|motion| motion.id == id)
+}
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Plugin {
@@ -85,11 +124,8 @@ pub struct Rule {
     pub motions: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expression: Option<String>,
-    #[serde(default = "duration")]
-    pub seconds: f64,
-}
-fn duration() -> f64 {
-    3.2
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seconds: Option<f64>,
 }
 fn valid_id(id: &str) -> bool {
     !id.is_empty()
@@ -125,8 +161,9 @@ impl Plugin {
                     .expression
                     .as_ref()
                     .is_some_and(|e| !EXPRESSIONS.contains(&e.as_str()))
-                || !rule.seconds.is_finite()
-                || !(0.5..=15.).contains(&rule.seconds)
+                || rule
+                    .seconds
+                    .is_some_and(|seconds| !(0.5..=15.).contains(&seconds))
             {
                 return Err("插件包含无效的事件、动作、表情或时长。".into());
             }

@@ -26,8 +26,10 @@
 | ------------ | ------------------------------------------------------------------------------------------ |
 | `event`      | `click`、`doubleClick`、`idle`、`dragStart`、`dragEnd`                                     |
 | `region`     | `head` 头部、`body` 身体、`feet` 鞋子；省略时匹配任意部位                                  |
-| `motion`     | `PetIdle` 自然待机、`Greeting` 挥手、`Curious` 歪头、`Cheer` 欢呼、`Bow` 欠身、`Doze` 打盹 |
+| `motion`     | [模型动作表](../assets/models/sandrone/metadata.json)中任一动作的 `id` |
 | `expression` | `smile` 微笑、`sad` 低落、`angry` 生气、`surprised` 惊讶                                   |
-| `seconds`    | 本次响应持续时间，0.5 到 15 秒，结束后回到自然待机                                         |
+| `seconds`    | 可选，0.5 到 15 秒。默认按所选动作的时长返回待机，非循环动作播完即结束 |
 
 将 `motion` 换成 `motions` 数组，可从多个动作中随机选择，例如 `"motions": ["Curious", "Doze"]`。闲时动作的触发间隔可直接在设置中调整。
+
+动作表中 `preview: false` 的项目暂不出现在动作面板，原动作 ID 仍可供已有插件使用。

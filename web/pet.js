@@ -11,12 +11,17 @@ let player;
 let store;
 let interactions;
 let dragging = null;
-let clickTimer;
+let pendingClick;
 let frame;
 let previous = 0;
 let lastMask = 0;
 let opaqueMask;
 let renderedFrames = 0;
+let dragRoll = 0;
+let dragTargetRoll = 0;
+let lastDragMove = 0;
+let dragParamIndices;
+let hopParameter = -1;
 const maskCanvas = document.createElement("canvas");
 const maskContext = maskCanvas.getContext("2d", { willReadFrequently: true });
 
@@ -24,12 +29,26 @@ function updateShadow() {
   if (!player || !store) return;
   const layout = player.layout();
   const feet = store.manifest.feet;
+  const values = player.rt.p2l_parameter_current(player.rig);
+  const hop =
+    hopParameter >= 0
+      ? Math.max(
+          0,
+          Math.min(1, new Float32Array(player.rt.memory.buffer, values + hopParameter * 4, 1)[0]),
+        )
+      : 0;
+  const opacity = store.config.shadowOpacity * (1 - 0.68 * hop);
   shadow.style.left = `${layout.left + feet.x * player.width * layout.scale}px`;
   shadow.style.top = `${layout.top + feet.y * player.height * layout.scale}px`;
-  shadow.style.width = `${player.width * layout.scale * store.config.shadowWidth}px`;
+  shadow.style.width = `${player.width * layout.scale * store.config.shadowWidth * (1 - 0.28 * hop)}px`;
   shadow.style.height = `${Math.max(9, player.height * layout.scale * 0.022)}px`;
   shadow.style.filter = `blur(${store.config.shadowBlur / 2}px)`;
-  shadow.style.background = `radial-gradient(ellipse,rgba(32,26,42,${store.config.shadowOpacity}),rgba(32,26,42,${store.config.shadowOpacity * 0.5}) 48%,transparent 76%)`;
+  shadow.style.background = `radial-gradient(ellipse,rgba(32,26,42,${opacity}),rgba(32,26,42,${opacity * 0.5}) 48%,transparent 76%)`;
+}
+
+function updatePlacement() {
+  const scale = Math.min(canvas.clientWidth / player.width, canvas.clientHeight / player.height);
+  player.view.y = (store.manifest.displayOffsetY ?? 0) * player.height * scale;
 }
 
 function sampleMask() {
@@ -71,7 +90,17 @@ function render(now) {
   const delta = Math.min(Math.max((now - previous) / 1000, 0), 0.05);
   previous = now;
   interactions.update(now);
+  const targetRoll = dragging?.moved && now - lastDragMove < 120 ? dragTargetRoll : 0;
+  dragRoll += (targetRoll - dragRoll) * (1 - Math.exp(-14 * delta));
+  const swayWeight = Math.min(1, Math.abs(dragRoll) / 0.8);
+  if (typeof player.rt.p2l_set_parameter_override === "function") {
+    const [body, hair] = dragParamIndices;
+    if (body >= 0) player.rt.p2l_set_parameter_override(player.rig, body, dragRoll, swayWeight);
+    if (hair >= 0)
+      player.rt.p2l_set_parameter_override(player.rig, hair, dragRoll * 0.17, swayWeight);
+  }
   player.update(delta);
+  updatePlacement();
   player.draw();
   updateShadow();
   if (now - lastMask > 160) {
@@ -105,6 +134,13 @@ function showError(error) {
   status.hidden = false;
 }
 
+function takePendingClick() {
+  const click = pendingClick;
+  if (click) clearTimeout(click.timer);
+  pendingClick = null;
+  return click;
+}
+
 canvas.addEventListener("pointerdown", (event) => {
   if (event.button !== 0 || !visibleAt(event)) return;
   hideMenu();
@@ -115,6 +151,8 @@ canvas.addEventListener("pointerdown", (event) => {
     moved: false,
     region: interactions.region(event.clientX, event.clientY),
   };
+  lastDragMove = performance.now();
+  dragTargetRoll = 0;
   canvas.setPointerCapture(event.pointerId);
 });
 canvas.addEventListener("pointermove", (event) => {
@@ -125,6 +163,7 @@ canvas.addEventListener("pointermove", (event) => {
   if (!dragging || dragging.id !== event.pointerId) return;
   if (!dragging.moved && Math.hypot(event.screenX - dragging.x, event.screenY - dragging.y) > 5) {
     dragging.moved = true;
+    takePendingClick();
     if (!nativeHost) {
       const rect = surface.getBoundingClientRect();
       surface.style.left = `${rect.left}px`;
@@ -137,15 +176,19 @@ canvas.addEventListener("pointermove", (event) => {
     if (nativeHost) window.chrome.webview.postMessage({ type: "drag-start" });
   }
   if (!dragging.moved) return;
+  const now = performance.now();
+  const velocityX = (event.screenX - dragging.x) / Math.max(0.008, (now - lastDragMove) / 1000);
+  dragTargetRoll = Math.max(-5, Math.min(5, -velocityX / 145));
+  lastDragMove = now;
   if (nativeHost) window.chrome.webview.postMessage({ type: "drag-move" });
   else {
     const dx = event.screenX - dragging.x;
     const dy = event.screenY - dragging.y;
     surface.style.left = `${Number.parseFloat(surface.style.left) + dx}px`;
     surface.style.top = `${Number.parseFloat(surface.style.top) + dy}px`;
-    dragging.x = event.screenX;
-    dragging.y = event.screenY;
   }
+  dragging.x = event.screenX;
+  dragging.y = event.screenY;
 });
 function finishPointer(event) {
   if (!dragging || dragging.id !== event.pointerId) return;
@@ -162,20 +205,27 @@ function finishPointer(event) {
       surface.style.top = `${Math.max(76, Math.min(innerHeight - rect.height - 16, rect.top))}px`;
     }
   } else if (event.type === "pointerup") {
-    clearTimeout(clickTimer);
-    if (event.detail === 2) interactions.trigger("doubleClick", previousDrag.region);
-    else clickTimer = setTimeout(() => interactions.trigger("click", previousDrag.region), 220);
+    const first = takePendingClick();
+    if (first && Math.hypot(event.screenX - first.x, event.screenY - first.y) <= 8) {
+      interactions.trigger("doubleClick", previousDrag.region);
+    } else {
+      if (first) interactions.trigger("click", first.region);
+      pendingClick = {
+        x: event.screenX,
+        y: event.screenY,
+        region: previousDrag.region,
+        timer: setTimeout(() => {
+          takePendingClick();
+          if (!dragging?.moved) interactions.trigger("click", previousDrag.region);
+        }, 240),
+      };
+    }
   }
 }
 canvas.addEventListener("pointerup", finishPointer);
 canvas.addEventListener("pointercancel", finishPointer);
 canvas.addEventListener("lostpointercapture", (event) => {
   if (dragging?.id === event.pointerId) finishPointer(event);
-});
-canvas.addEventListener("dblclick", (event) => {
-  if (!visibleAt(event)) return;
-  clearTimeout(clickTimer);
-  interactions.trigger("doubleClick", interactions.region(event.clientX, event.clientY));
 });
 canvas.addEventListener("contextmenu", (event) => {
   event.preventDefault();
@@ -220,6 +270,10 @@ window.__petReady = (async () => {
     }
     store = await ConfigStore.open();
     player = await P2LPlayer.create(canvas, store.manifest.wasm, store.manifest.runtime);
+    hopParameter = player.parameters.indexOf("ParamSkelHop");
+    dragParamIndices = ["ParamBodyAngleZ", "ParamCurlSwing"].map((id) =>
+      player.parameters.indexOf(id),
+    );
     player.stop();
     const apply = () => {
       document.documentElement.style.setProperty("--pet-scale", store.config.scale / 100);
@@ -230,6 +284,7 @@ window.__petReady = (async () => {
     store.addEventListener("change", apply);
     interactions = new Interactions(player, store);
     player.update(0);
+    updatePlacement();
     player.draw();
     sampleMask();
     status.hidden = true;
@@ -261,6 +316,6 @@ window.__petReady = (async () => {
 })();
 window.addEventListener("pagehide", () => {
   cancelAnimationFrame(frame);
-  clearTimeout(clickTimer);
+  takePendingClick();
   player?.dispose();
 });

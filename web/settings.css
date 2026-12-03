@@ -98,6 +98,16 @@ body {
 .plugin-row {
   animation: setting-enter 170ms ease;
 }
+.motion-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.motion-list .button:active {
+  background: var(--accent);
+  color: white;
+  transform: scale(0.97);
+}
 @keyframes setting-enter {
   from {
     opacity: 0;

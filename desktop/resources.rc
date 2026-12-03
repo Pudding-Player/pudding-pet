@@ -3,8 +3,8 @@
 2 RCDATA "THIRD_PARTY_NOTICES.txt"
 3 RCDATA "LICENSE"
 1 VERSIONINFO
- FILEVERSION 0,1,2,0
- PRODUCTVERSION 0,1,2,0
+ FILEVERSION 0,1,3,0
+ PRODUCTVERSION 0,1,3,0
  FILEOS 0x40004
  FILETYPE 1
 BEGIN
@@ -14,8 +14,8 @@ BEGIN
   BEGIN
    VALUE "FileDescription", "Pudding Pet\0"
    VALUE "ProductName", "Pudding Pet\0"
-   VALUE "FileVersion", "0.1.2\0"
-   VALUE "ProductVersion", "0.1.2\0"
+   VALUE "FileVersion", "0.1.3\0"
+   VALUE "ProductVersion", "0.1.3\0"
    VALUE "OriginalFilename", "PuddingPet.exe\0"
   END
  END

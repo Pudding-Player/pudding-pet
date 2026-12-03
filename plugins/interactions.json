@@ -8,12 +8,13 @@
     {
       "event": "click",
       "region": "head",
-      "motion": "Curious",
-      "expression": "smile",
-      "seconds": 3.2
+      "motions": ["Curious", "Nod"],
+      "expression": "smile"
     },
-    { "event": "click", "region": "body", "motion": "Greeting", "seconds": 3.2 },
-    { "event": "click", "region": "feet", "motion": "Bow", "seconds": 3.2 },
-    { "event": "doubleClick", "motion": "Cheer", "expression": "smile", "seconds": 3.2 }
+    { "event": "click", "region": "body", "motion": "Greeting" },
+    { "event": "click", "region": "feet", "motion": "Bow" },
+    { "event": "doubleClick", "motion": "Cheer" },
+    { "event": "dragStart", "motion": "Dragged", "seconds": 15 },
+    { "event": "dragEnd", "motion": "Land", "seconds": 1.8 }
   ]
 }

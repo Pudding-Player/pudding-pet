@@ -4,6 +4,7 @@ use std::{
     ffi::c_void,
     mem::{size_of, zeroed},
     ptr::{null, null_mut},
+    time::Duration,
 };
 use tao::event_loop::EventLoopProxy;
 use windows_sys::Win32::{
@@ -18,6 +19,9 @@ pub fn wide(s: &str) -> Vec<u16> {
 }
 pub const TRAY: u32 = WM_APP + 1;
 pub const VERIFY: u32 = WM_APP + 2;
+pub fn double_click_delay() -> Duration {
+    Duration::from_millis(u64::from(unsafe { GetDoubleClickTime() }))
+}
 struct Hooks {
     proxy: EventLoopProxy<UserEvent>,
     alpha: Vec<u8>,
@@ -90,12 +94,12 @@ unsafe extern "system" fn window_proc(hwnd: HWND, message: u32, wp: WPARAM, lp: 
             0
         }
         WM_LBUTTONUP => {
+            emit(UserEvent::Release { cancelled: false });
             ReleaseCapture();
-            emit(UserEvent::Release);
             0
         }
         WM_CAPTURECHANGED => {
-            emit(UserEvent::Release);
+            emit(UserEvent::Release { cancelled: true });
             0
         }
         WM_RBUTTONUP => {

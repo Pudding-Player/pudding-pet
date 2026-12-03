@@ -18,12 +18,26 @@ struct Mesh {
     masks: Vec<u32>,
     inverted: bool,
 }
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Placement {
+    feet: Feet,
+    #[serde(default)]
+    display_offset_y: f32,
+}
+#[derive(serde::Deserialize)]
+struct Feet {
+    x: f32,
+    y: f32,
+}
 pub struct Renderer {
     rig: *mut Handle,
     textures: Vec<Vec<Level>>,
     meshes: Vec<Mesh>,
     pub width: f32,
     pub height: f32,
+    ground: [f32; 2],
+    display_offset_y: f32,
     pub motion: String,
     clips: Vec<String>,
     expressions: Vec<String>,
@@ -31,10 +45,14 @@ pub struct Renderer {
     left: f32,
     top: f32,
     lift: f32,
+    drag_body: i32,
+    drag_hair: i32,
+    hop_parameter: i32,
 }
 
 impl Renderer {
     pub fn new() -> Result<Self> {
+        let placement: Placement = serde_json::from_str(content::MANIFEST)?;
         unsafe {
             let mut error = [0i8; 512];
             let rig = p2l_rig_load(
@@ -140,6 +158,8 @@ impl Renderer {
                 meshes,
                 width,
                 height,
+                ground: [placement.feet.x, placement.feet.y],
+                display_offset_y: placement.display_offset_y,
                 motion: String::new(),
                 clips,
                 expressions,
@@ -147,6 +167,9 @@ impl Renderer {
                 left: 0.,
                 top: 0.,
                 lift: 0.,
+                drag_body: p2l_parameter_index(rig, c"ParamBodyAngleZ".as_ptr()),
+                drag_hair: p2l_parameter_index(rig, c"ParamCurlSwing".as_ptr()),
+                hop_parameter: p2l_parameter_index(rig, c"ParamSkelHop".as_ptr()),
             };
             renderer.behaviors(false);
             renderer.play("PetIdle");
@@ -195,6 +218,20 @@ impl Renderer {
             (y - self.top - self.lift) / self.scale,
         )
     }
+    pub fn ground_height(&self) -> f32 {
+        self.ground[1] + self.display_offset_y
+    }
+    pub fn drag_sway(&mut self, roll: f32) {
+        let weight = (roll.abs() / 0.8).min(1.);
+        unsafe {
+            if self.drag_body >= 0 {
+                p2l_set_parameter_override(self.rig, self.drag_body as u32, roll, weight);
+            }
+            if self.drag_hair >= 0 {
+                p2l_set_parameter_override(self.rig, self.drag_hair as u32, roll * 0.17, weight);
+            }
+        }
+    }
     pub fn render(
         &mut self,
         pixels: &mut [u8],
@@ -206,20 +243,27 @@ impl Renderer {
     ) {
         unsafe {
             p2l_update(self.rig, dt.clamp(0., 0.1));
+            let hop = if self.hop_parameter >= 0 {
+                (*p2l_parameter_current(self.rig).add(self.hop_parameter as usize)).clamp(0., 1.)
+            } else {
+                0.
+            };
             self.scale = (w as f32 / self.width).min(h as f32 / self.height);
             self.left = (w as f32 - self.width * self.scale) / 2.;
             self.top = (h as f32 - self.height * self.scale) / 2.;
+            self.top += self.display_offset_y * self.height * self.scale;
             self.lift += ((if dragging { -7. } else { 0. }) - self.lift) * (dt * 16.).min(1.);
             pixels.fill(0);
             shadow(
                 pixels,
                 w,
                 h,
-                self.left + self.width * self.scale * 0.49,
-                self.top + self.height * self.scale * 0.925,
+                self.left + self.width * self.scale * self.ground[0],
+                self.top + self.height * self.scale * self.ground[1],
                 self.width * self.scale * config.shadow_width as f32,
                 config,
                 dragging,
+                hop,
             );
             for (i, mesh) in self.meshes.iter_mut().enumerate() {
                 let coords = slice::from_raw_parts(
@@ -438,11 +482,12 @@ fn shadow(
     width: f32,
     config: &Config,
     drag: bool,
+    hop: f32,
 ) {
-    let rx = width * if drag { 0.4 } else { 0.5 };
+    let rx = width * (1. - 0.28 * hop) * if drag { 0.4 } else { 0.5 };
     let ry = 3.;
     let sigma = config.shadow_blur as f32 / 2.;
-    let opacity = config.shadow_opacity as f32 * if drag { 0.45 } else { 1. };
+    let opacity = config.shadow_opacity as f32 * (1. - 0.68 * hop) * if drag { 0.45 } else { 1. };
     let x0 = (cx - rx - sigma * 3.).max(0.) as usize;
     let x1 = (cx + rx + sigma * 3.).min(w as f32) as usize;
     let y0 = (cy - ry - sigma * 3.).max(0.) as usize;

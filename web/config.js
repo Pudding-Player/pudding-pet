@@ -38,8 +38,13 @@ if (nativeHost) {
 
 export class ConfigStore extends EventTarget {
   static async open() {
-    const manifest = await fetch("./assets/pet.json", { cache: "no-store" }).then((response) =>
-      response.json(),
+    const [manifest, metadata] = await Promise.all(
+      ["pet", "metadata"].map((name) =>
+        fetch(`./assets/${name}.json`, { cache: "no-store" }).then((response) => {
+          if (!response.ok) throw new Error("无法读取桌宠设置。");
+          return response.json();
+        }),
+      ),
     );
     const bundled = await Promise.all(
       manifest.plugins.map(async (url) =>
@@ -60,12 +65,13 @@ export class ConfigStore extends EventTarget {
         saved = {};
       }
     }
-    return new ConfigStore(manifest, bundled, saved, imported);
+    return new ConfigStore(manifest, metadata, bundled, saved, imported);
   }
 
-  constructor(manifest, bundled, config, imported) {
+  constructor(manifest, metadata, bundled, config, imported) {
     super();
     this.manifest = manifest;
+    this.motionDefinitions = new Map(metadata.motions.map((motion) => [motion.id, motion]));
     this.bundled = bundled;
     this.imported = imported
       .map(validatePlugin)
