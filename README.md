@@ -78,4 +78,4 @@ Windows 开发还需要 Rust MSVC 工具链和 Visual Studio C++ 构建工具。
 
 ## 许可与来源
 
-脚本和界面使用 [GPL-3.0-only](LICENSE)。第三方播放器与运行时的许可见 [第三方说明](THIRD_PARTY_NOTICES.txt)。模型以用户提供的角色参考图制作，是桑多涅同人模型。
+脚本和界面使用 [GPL v3](LICENSE)。第三方播放器与运行时的许可见 [第三方说明](THIRD_PARTY_NOTICES.txt)。模型以用户提供的角色参考图制作，是桑多涅同人模型。
