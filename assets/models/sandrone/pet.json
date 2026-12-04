@@ -5,7 +5,7 @@
   "wasm": "./assets/p2l_runtime.wasm",
   "idleMotion": "PetIdle",
   "displayOffsetY": -0.0075,
-  "feet": { "x": 0.49, "y": 0.96 },
+  "feet": { "x": 0.491, "y": 0.927 },
   "regions": [
     { "id": "head", "rect": [0.1, 0.04, 0.9, 0.4] },
     { "id": "body", "rect": [0.15, 0.4, 0.86, 0.84] },
