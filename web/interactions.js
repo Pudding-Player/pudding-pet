@@ -1,3 +1,5 @@
+import { MotionPlayback } from "./motion.js";
+
 const events = new Set(["click", "doubleClick", "idle", "dragStart", "dragEnd"]);
 const motions = new Set([
   "PetIdle",
@@ -68,9 +70,10 @@ export class Interactions extends EventTarget {
     this.player = player;
     this.store = store;
     this.lastInput = performance.now();
-    this.activeUntil = 0;
+    this.remaining = null;
     this.current = store.manifest.idleMotion;
-    player.play(this.current);
+    this.playback = new MotionPlayback(player, store.motionDefinitions);
+    this.playback.play(this.current);
   }
 
   region(clientX, clientY) {
@@ -103,13 +106,13 @@ export class Interactions extends EventTarget {
       if (motion) {
         if (event === "idle") this.lastIdleMotion = motion;
         this.current = motion;
-        this.player.play(motion);
+        this.playback.play(motion);
       }
       this.player.expression(rule.expression ?? null);
       const clip = this.store.motionDefinitions.get(motion);
       const requested = rule.seconds ?? clip?.duration ?? 3.2;
       const duration = clip && !clip.loop ? Math.min(clip.duration, requested) : requested;
-      this.activeUntil = performance.now() + duration * 1000;
+      this.remaining = duration;
       this.dispatchEvent(
         new CustomEvent("action", { detail: { plugin: plugin.id, event, region, motion } }),
       );
@@ -118,15 +121,18 @@ export class Interactions extends EventTarget {
     return false;
   }
 
-  update(now) {
-    if (this.activeUntil && now >= this.activeUntil && !this.dragging) {
-      this.activeUntil = 0;
+  update(now, delta) {
+    const advanced = this.playback.update(delta);
+    if (this.remaining !== null && !this.dragging) this.remaining -= advanced;
+    if (this.remaining !== null && this.remaining <= 0 && !this.dragging) {
+      this.remaining = null;
       this.current = this.store.manifest.idleMotion;
-      this.player.play(this.current);
+      this.playback.play(this.current);
       this.player.expression(null);
     }
     if (
-      !this.activeUntil &&
+      this.remaining === null &&
+      !this.playback.returning &&
       !this.dragging &&
       now - this.lastInput >= this.store.config.idleSeconds * 1000
     ) {

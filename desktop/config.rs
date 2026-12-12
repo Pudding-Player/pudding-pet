@@ -87,6 +87,8 @@ pub struct MotionDefinition {
     pub duration: f64,
     #[serde(rename = "loop")]
     pub looping: bool,
+    #[serde(default, rename = "returnViaEndpoint")]
+    pub return_via_endpoint: bool,
 }
 
 pub fn motion_definition(id: &str) -> Option<&'static MotionDefinition> {

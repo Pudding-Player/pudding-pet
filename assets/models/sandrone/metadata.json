@@ -86,12 +86,14 @@
     },
     {
       "id": "SipTea",
+      "returnViaEndpoint": true,
       "duration": 7.2,
       "loop": false,
       "name": "喝茶"
     },
     {
       "id": "ReadBook",
+      "returnViaEndpoint": true,
       "duration": 8.4,
       "loop": false,
       "name": "看书"

@@ -43,6 +43,7 @@ if (template.includes("{{")) throw new Error("Unresolved viewer template token")
 await fs.writeFile(path.join(output, "index.html"), versionHtml(template));
 for (const [source, destination] of [
   ["web/viewer.js", "viewer.js"],
+  ["web/motion.js", "motion.js"],
   ["web/vendor/p2l.js", "vendor/p2l.js"],
   ["assets/models/sandrone/avatar.p2lrt", "assets/avatar.p2lrt"],
   ["assets/runtime/p2l_runtime.wasm", "assets/p2l_runtime.wasm"],

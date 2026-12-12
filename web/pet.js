@@ -89,7 +89,6 @@ function render(now) {
   renderedFrames++;
   const delta = Math.min(Math.max((now - previous) / 1000, 0), 0.05);
   previous = now;
-  interactions.update(now);
   const targetRoll = dragging?.moved && now - lastDragMove < 120 ? dragTargetRoll : 0;
   dragRoll += (targetRoll - dragRoll) * (1 - Math.exp(-14 * delta));
   const swayWeight = Math.min(1, Math.abs(dragRoll) / 0.8);
@@ -99,7 +98,7 @@ function render(now) {
     if (hair >= 0)
       player.rt.p2l_set_parameter_override(player.rig, hair, dragRoll * 0.17, swayWeight);
   }
-  player.update(delta);
+  interactions.update(now, delta);
   updatePlacement();
   player.draw();
   updateShadow();

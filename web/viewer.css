@@ -162,7 +162,10 @@ canvas:focus-visible,
   grid-template-columns: minmax(0, 1fr) 0;
 }
 .stage {
-  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
   min-width: 0;
   min-height: 0;
   background: var(--page);
@@ -185,6 +188,10 @@ canvas:focus-visible,
     0 12px,
     12px -12px,
     -12px 0;
+}
+.viewport {
+  position: relative;
+  overflow: hidden;
 }
 canvas {
   position: absolute;
@@ -229,6 +236,71 @@ canvas:focus-visible {
 }
 .canvas-status.error p {
   color: #9d382e;
+}
+.timeline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 20px;
+  font-size: 15px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  white-space: nowrap;
+  animation: timeline-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes timeline-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+#clipName {
+  width: 4em;
+  flex: none;
+  font-weight: 500;
+}
+.timeline .icon-button {
+  flex: none;
+  background: transparent;
+  border-color: transparent;
+}
+#previousFrame .icon {
+  transform: scaleX(-1);
+}
+.timeline .range {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  touch-action: none;
+}
+.timeline .range::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--accent) var(--progress), #dbcdbf var(--progress));
+}
+.timeline .range::-moz-range-progress {
+  background: var(--accent);
+  height: 4px;
+  border-radius: 4px;
+}
+.clip-clock {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+#clipTime {
+  color: var(--ink);
+}
+@container (max-width: 520px) {
+  .timeline {
+    gap: 4px;
+    padding: 4px 10px;
+  }
+  #clipName {
+    display: none;
+  }
+}
+@container (max-width: 390px) {
+  .gesture-hint {
+    display: none;
+  }
 }
 
 .inspector {
@@ -384,6 +456,10 @@ output {
   background: #b76836;
   border: 2px solid var(--surface);
   box-shadow: 0 0 0 1px #a55d30;
+  transition: transform 150ms ease;
+}
+.range:is(:hover, :active)::-webkit-slider-thumb {
+  transform: scale(1.15);
 }
 .range::-moz-range-track {
   height: 4px;
@@ -396,6 +472,10 @@ output {
   border-radius: 50%;
   background: #b76836;
   border: 2px solid var(--surface);
+  transition: transform 150ms ease;
+}
+.range:is(:hover, :active)::-moz-range-thumb {
+  transform: scale(1.15);
 }
 .reset-button {
   width: 100%;

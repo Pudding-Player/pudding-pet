@@ -1,4 +1,5 @@
 import { P2LPlayer, BLINK, BREATH, LOOK } from "./vendor/p2l.js";
+import { MotionPlayback } from "./motion.js";
 
 // The standalone viewer owns camera and playback state; the native player owns model evaluation.
 const modelMetadata = JSON.parse(document.getElementById("modelMetadata").textContent);
@@ -25,6 +26,11 @@ const viewerUi = {
   playLabel: document.getElementById("playLabel"),
   playIcon: document.getElementById("playIcon"),
   replay: document.getElementById("replay"),
+  timeline: document.getElementById("timeline"),
+  seek: document.getElementById("seek"),
+  clipName: document.getElementById("clipName"),
+  clipTime: document.getElementById("clipTime"),
+  clipDuration: document.getElementById("clipDuration"),
   zoom: document.getElementById("zoom"),
   zoomValue: document.getElementById("zoomValue"),
   follow: document.getElementById("follow"),
@@ -33,12 +39,15 @@ const viewerUi = {
   retry: document.getElementById("retry"),
 };
 let modelPlayer;
+let playback;
 let motionChoices;
 let frameRequest = 0;
 let lastFrameTime = 0;
 let pointerDrag = null;
 let disposed = false;
 let panelAnimation = null;
+let longestFade = 0;
+let blending = false;
 
 // All bounded option sets use the same styled, keyboard-operable native radio semantics.
 function createChoices(container, options, name, onChange, disabled = false) {
@@ -102,17 +111,76 @@ function drawCurrentFrame() {
   if (modelPlayer && viewerState.phase === "ready") modelPlayer.draw();
 }
 
-// The elapsed clip time advances by the exact delta passed to the runtime, never by a wall timer.
+function readClipTiming() {
+  const { rt, rig, clips } = modelPlayer;
+  const ptr = rt.p2l_alloc(16);
+  try {
+    clips.forEach((id, index) => {
+      // The rig supplies the original frame rate and transition lengths in seconds.
+      rt.p2l_clip_info(rig, index, ptr, ptr + 4, 0, ptr + 8, ptr + 12);
+      const [duration, fps, fadeIn, fadeOut] = new Float32Array(rt.memory.buffer, ptr, 4);
+      Object.assign(motionDefinitions.get(id), { duration: Number(duration.toFixed(3)), fps });
+      longestFade = Math.max(longestFade, fadeIn, fadeOut);
+    });
+  } finally {
+    rt.p2l_dealloc(ptr, 16);
+  }
+}
+
+function syncTimeline(time) {
+  const { duration } = motionDefinitions.get(viewerState.clip);
+  viewerState.elapsed = time;
+  viewerUi.seek.value = String(time);
+  viewerUi.seek.style.setProperty("--progress", `${(time / duration) * 100}%`);
+  viewerUi.clipTime.textContent = time.toFixed(2);
+  viewerUi.seek.setAttribute(
+    "aria-valuetext",
+    `${time.toFixed(2)} 秒，共 ${duration.toFixed(2)} 秒`,
+  );
+}
+
+function seekMotion(time) {
+  if (viewerState.phase !== "ready") return;
+  if (viewerState.playing) setPlaying(false);
+  const { rt, rig } = modelPlayer;
+  const { duration } = motionDefinitions.get(viewerState.clip);
+  const target = Math.max(0, Math.min(time, duration));
+  if (playback.returning) playback.start(viewerState.clip);
+  if (blending) {
+    // seek moves clip time but leaves cross-fade age unchanged. Settle just the
+    // clip layer once so a paused pose never inherits the preceding action.
+    const STAGE_CLIPS = 1;
+    rt.p2l_update_stages(rig, longestFade, STAGE_CLIPS);
+    blending = false;
+  }
+  rt.p2l_clip_seek(rig, target);
+  modelPlayer.update(0);
+  syncTimeline(target);
+  drawCurrentFrame();
+}
+
+function stepFrame(direction) {
+  const { fps } = motionDefinitions.get(viewerState.clip);
+  const position = viewerState.elapsed * fps;
+  const frame = direction < 0 ? Math.ceil(position - 1e-4) - 1 : Math.floor(position + 1e-4) + 1;
+  seekMotion(frame / fps);
+}
+
+// Use the player's local clock, including loop wrap and seeks.
 function advanceFrame(now) {
   frameRequest = 0;
   if (!viewerState.playing || viewerState.phase !== "ready" || disposed) return;
   const delta = Math.min(Math.max((now - lastFrameTime) / 1000, 0), 0.1);
   lastFrameTime = now;
-  modelPlayer.update(delta);
-  viewerState.elapsed += delta;
-  const definition = motionDefinitions.get(viewerState.clip);
-  if (definition && !definition.loop && viewerState.elapsed >= definition.duration) {
-    if (modelPlayer.clips.includes("PetIdle")) chooseMotion("PetIdle", false);
+  playback.update(delta);
+  const { rt, rig } = modelPlayer;
+  if (playback.returning) {
+    syncTimeline(0);
+  } else if (rt.p2l_clip_finished(rig) && modelPlayer.clips.includes("PetIdle")) {
+    chooseMotion("PetIdle", false);
+  } else {
+    syncTimeline(rt.p2l_clip_time(rig));
+    if (viewerState.elapsed >= longestFade) blending = false;
   }
   modelPlayer.draw();
   frameRequest = requestAnimationFrame(advanceFrame);
@@ -126,6 +194,9 @@ function setPlaying(playing) {
     cancelAnimationFrame(frameRequest);
     frameRequest = 0;
   } else if (!frameRequest) {
+    if (modelPlayer.rt.p2l_clip_finished(modelPlayer.rig)) {
+      modelPlayer.rt.p2l_clip_seek(modelPlayer.rig, 0);
+    }
     lastFrameTime = performance.now();
     frameRequest = requestAnimationFrame(advanceFrame);
   }
@@ -134,8 +205,14 @@ function setPlaying(playing) {
 function chooseMotion(id, explicit = true) {
   if (!modelPlayer || !modelPlayer.clips.includes(id)) return;
   viewerState.clip = id;
-  viewerState.elapsed = 0;
-  modelPlayer.play(id);
+  playback.play(id);
+  blending = true;
+  const { name, duration } = motionDefinitions.get(id);
+  viewerUi.clipName.textContent = name || id;
+  viewerUi.clipDuration.textContent = duration.toFixed(2);
+  viewerUi.seek.max = String(duration);
+  viewerUi.seek.setAttribute("aria-label", `${name || id}进度`);
+  syncTimeline(0);
   motionChoices.select(id);
   if (explicit) setPlaying(true);
 }
@@ -175,10 +252,11 @@ function applyCamera() {
   viewerUi.zoom.value = String(Math.round(viewerState.zoom * 100));
   viewerUi.zoomValue.value = `${Math.round(viewerState.zoom * 100)}%`;
   if (!modelPlayer) return;
-  const scale = Math.min(
-    viewerUi.canvas.clientWidth / modelPlayer.width,
-    viewerUi.canvas.clientHeight / modelPlayer.height,
-  ) * viewerState.zoom;
+  const scale =
+    Math.min(
+      viewerUi.canvas.clientWidth / modelPlayer.width,
+      viewerUi.canvas.clientHeight / modelPlayer.height,
+    ) * viewerState.zoom;
   Object.assign(modelPlayer.view, {
     zoom: viewerState.zoom,
     x: viewerState.panX,
@@ -264,6 +342,19 @@ viewerUi.inspector.addEventListener("keydown", (event) => {
 });
 viewerUi.play.addEventListener("click", () => setPlaying(!viewerState.playing));
 viewerUi.replay.addEventListener("click", () => chooseMotion(viewerState.clip));
+viewerUi.seek.addEventListener("pointerdown", () => setPlaying(false));
+viewerUi.seek.addEventListener("input", () => seekMotion(viewerUi.seek.valueAsNumber));
+viewerUi.seek.addEventListener("keydown", (event) => {
+  if (event.code === "Space") {
+    event.preventDefault();
+    if (!event.repeat) setPlaying(!viewerState.playing);
+  } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    event.preventDefault();
+    stepFrame(event.key === "ArrowLeft" ? -1 : 1);
+  }
+});
+document.getElementById("previousFrame").addEventListener("click", () => stepFrame(-1));
+document.getElementById("nextFrame").addEventListener("click", () => stepFrame(1));
 viewerUi.zoom.addEventListener("input", () => setZoom(Number(viewerUi.zoom.value)));
 document.getElementById("reset").addEventListener("click", resetView);
 viewerUi.follow.addEventListener("change", () => {
@@ -346,7 +437,7 @@ viewerUi.canvas.addEventListener("keydown", (event) => {
     setPlaying(!viewerState.playing);
   }
 });
-new ResizeObserver(applyCamera).observe(viewerUi.stage);
+new ResizeObserver(applyCamera).observe(viewerUi.canvas);
 
 window.__viewerReady = (async () => {
   try {
@@ -356,6 +447,7 @@ window.__viewerReady = (async () => {
       modelMetadata.runtime,
     );
     modelPlayer.stop();
+    playback = new MotionPlayback(modelPlayer, motionDefinitions);
     if (disposed) return null;
     window.__puddingPlayer = modelPlayer;
     if (
@@ -364,6 +456,8 @@ window.__viewerReady = (async () => {
     ) {
       throw new Error("Motion metadata does not match the embedded rig.");
     }
+    readClipTiming();
+    viewerUi.timeline.hidden = false;
     motionChoices.setDisabled(false);
     viewerState.phase = "ready";
     if (!modelPlayer.clips.includes(viewerState.clip)) viewerState.clip = modelPlayer.clips[0];
@@ -408,6 +502,7 @@ window.__viewerReady = (async () => {
     motionChoices.setDisabled(true);
     viewerUi.play.disabled = true;
     viewerUi.replay.disabled = true;
+    viewerUi.timeline.hidden = true;
     cancelAnimationFrame(frameRequest);
     modelPlayer?.stop();
     console.error("Model preview initialization failed.", error);

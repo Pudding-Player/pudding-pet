@@ -11,7 +11,7 @@
   </p>
 </div>
 
-![Pudding Pet 实际预览](docs/media/preview.png)
+<div align="center"><img src="docs/media/preview.png" width="484" alt="Pudding Pet 分层模型的默认姿势" /></div>
 
 ## 在线体验
 
@@ -21,13 +21,14 @@
 | -------------- | --------------------------------------------------- |
 | 切换动作与表情 | 使用右侧面板；窄窗点右上角展开                      |
 | 调整视图       | 滚轮缩放，拖动平移，点击“复位视图”恢复              |
+| 逐帧查看       | 在本地预览中拖动进度条暂停，使用两侧按钮逐帧查看    |
 | 键盘控制       | 方向键平移，`+`、`-` 缩放，`0` 复位，空格播放或暂停 |
 
 ## Windows 桌宠
 
 从 [Releases](https://github.com/Pudding-Player/pudding-pet/releases/latest) 下载 **Windows EXE**，双击即可摆放。模型、插件默认配置和头部图标均内嵌于单个程序，角色通过原生逐像素 Alpha 窗口显示，脚边有独立软阴影。
 
-<img src="docs/media/desktop.png?v=0.1.3" width="260" alt="Windows 桌宠透明画面" align="right" />
+<img src="docs/media/desktop.png" width="260" alt="Windows 桌宠透明画面" align="right" />
 
 | 操作           | 响应                     |
 | -------------- | ------------------------ |

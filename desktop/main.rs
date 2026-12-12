@@ -64,7 +64,7 @@ struct App {
     pending: Option<(Instant, Option<String>)>,
     last_input: f64,
     last_idle_motion: Option<String>,
-    active_until: f64,
+    action_remaining: f64,
     closing: Option<Instant>,
     verify: Option<PathBuf>,
     proxy: EventLoopProxy<UserEvent>,
@@ -95,7 +95,7 @@ impl App {
             pending: None,
             last_input: 0.,
             last_idle_motion: None,
-            active_until: 0.,
+            action_remaining: 0.,
             closing: None,
             verify,
             proxy,
@@ -216,7 +216,7 @@ impl App {
                 let duration = clip
                     .filter(|clip| !clip.looping)
                     .map_or(requested, |clip| requested.min(clip.duration));
-                self.active_until = now + duration;
+                self.action_remaining = duration;
                 break;
             }
         }
@@ -232,12 +232,7 @@ impl App {
                 self.trigger("click", region.as_deref());
             }
         }
-        if self.active_until > 0. && now >= self.active_until && !self.dragging {
-            self.active_until = 0.;
-            self.renderer.play("PetIdle");
-            self.renderer.expression(None);
-        }
-        if self.active_until == 0.
+        if self.action_remaining == 0.
             && !self.dragging
             && now - self.last_input >= self.store.current.idle_seconds
         {
@@ -261,7 +256,7 @@ impl App {
         };
         self.drag_roll += (drag_target - self.drag_roll) * (1. - (-dt.clamp(0., 0.1) * 14.).exp());
         self.renderer.drag_sway(self.drag_roll);
-        self.renderer.render(
+        let advanced = self.renderer.render(
             &mut self.surface.pixels,
             self.surface.width,
             self.surface.height,
@@ -269,6 +264,14 @@ impl App {
             &self.store.current,
             self.dragging,
         );
+        if self.action_remaining > 0. && !self.dragging {
+            self.action_remaining -= f64::from(advanced);
+            if self.action_remaining <= 0. {
+                self.action_remaining = 0.;
+                self.renderer.play("PetIdle");
+                self.renderer.expression(None);
+            }
+        }
         native::hitmap(
             &self.surface.pixels,
             self.surface.width as i32,
@@ -532,7 +535,7 @@ impl App {
                     self.renderer.play(motion);
                     self.renderer.expression(None);
                     self.last_input = self.clock.elapsed().as_secs_f64();
-                    self.active_until = self.last_input + duration;
+                    self.action_remaining = duration;
                     Ok(json!({"accepted":true,"motion":motion}))
                 }
                 Some("save-config") => {

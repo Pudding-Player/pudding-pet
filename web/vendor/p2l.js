@@ -5,7 +5,7 @@
 //   const player = await P2LPlayer.create(canvas, "p2l_runtime.wasm", "model.p2lrt");
 //   player.play("Idle"); player.lookAt(0.5, 0.2); player.lipSync(0.8);
 //
-// Drawing follows the runtime header's rules (p2l_runtime.h, "Drawing") on premultiplied color, WebGL 1:
+// Drawing follows the runtime header's rules (p2l_runtime.h, "Drawing") on premultiplied color:
 // - Normal under over and Cubism's add and multiply use blend functions. Every other pair of a color blend
 //   mode (W3C blend functions) and an alpha blend mode (over, atop, out, conjoint and disjoint over) reads
 //   the destination: the pixels under the mesh are copied into a texture and a shader composites onto them.
@@ -381,8 +381,11 @@ export class P2LPlayer {
   dispose() {
     this.stop();
     const gl = this.gl;
-    for (const t of this.textures || []) gl.deleteTexture(t);
-    for (const m of this.meshes) { gl.deleteBuffer(m.uvBuffer); gl.deleteBuffer(m.indexBuffer); }
+    for (const m of this.meshes) {
+      if (m.tile) gl.deleteTexture(m.tile);
+      gl.deleteBuffer(m.uvBuffer);
+      gl.deleteBuffer(m.indexBuffer);
+    }
     gl.deleteBuffer(this.positionBuffer);
     gl.deleteBuffer(this.quadBuffer);
     for (const layer of this.layers) { gl.deleteFramebuffer(layer.framebuffer); gl.deleteTexture(layer.texture); }
@@ -408,10 +411,13 @@ export class P2LPlayer {
 
   setupGl() {
     // Premultiplied throughout, as the page composites the canvas.
-    const gl = this.canvas.getContext("webgl", { stencil: true, alpha: true, premultipliedAlpha: true });
+    const options = { stencil: true, alpha: true, antialias: true, premultipliedAlpha: true };
+    const gl2 = this.canvas.getContext("webgl2", options);
+    const gl = gl2 || this.canvas.getContext("webgl", options);
     if (!gl) throw new Error("WebGL is not available");
+    this.webgl2 = !!gl2;
     // 32-bit indices where available; otherwise meshes past 65535 vertices cannot draw.
-    const wide = gl.getExtension("OES_element_index_uint") != null;
+    const wide = this.webgl2 || gl.getExtension("OES_element_index_uint") != null;
     this.indexType = wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
     if (!wide) {
       for (const mesh of this.meshes) {
@@ -461,8 +467,6 @@ export class P2LPlayer {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     for (const mesh of this.meshes) {
       mesh.uvBuffer = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, mesh.uvBuffer);
-      gl.bufferData(gl.ARRAY_BUFFER, mesh.uvs, gl.STATIC_DRAW);
       mesh.indexBuffer = gl.createBuffer();
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.indexBuffer);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
@@ -499,7 +503,7 @@ export class P2LPlayer {
     };
     size(this.destination);
     gl.bindRenderbuffer(gl.RENDERBUFFER, this.depthStencil);
-    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_STENCIL, w, h);
+    gl.renderbufferStorage(gl.RENDERBUFFER, this.webgl2 ? gl.DEPTH24_STENCIL8 : gl.DEPTH_STENCIL, w, h);
     for (const layer of this.layers) {
       size(layer.texture);
       layer.used = null;
@@ -535,32 +539,70 @@ export class P2LPlayer {
     const gl = this.gl;
     const rt = this.rt;
     const out = rt.p2l_alloc(16);
-    this.textures = [];
-    // Uploaded premultiplied, so bilinear sampling mixes premultiplied texels, and without color management
-    // (an ImageBitmap carries both itself; the store flags cover browsers that read them).
+    const bitmap = { premultiplyAlpha: "premultiply", colorSpaceConversion: "none" };
+    const filter = gl.getExtension("EXT_texture_filter_anisotropic");
+    const anisotropy = filter ? Math.min(4, gl.getParameter(filter.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 1;
+    // A mip chain over a packed atlas mixes thin strokes with neighbouring parts.
+    // Upload just the occupied UV rectangles, preserving the original texel grid.
+    // WebGL 1 needs power-of-two storage; the extra pixels are transparent padding.
+    const size = (n) => this.webgl2 ? Math.ceil(n / 32) * 32 : 2 ** Math.ceil(Math.log2(n));
+    const border = 8;
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-    for (let i = 0; i < rt.p2l_texture_count(this.rig); i++) {
-      const pointer = rt.p2l_texture_png(this.rig, i, out, out + 8, out + 12);
-      const length = new Uint32Array(rt.memory.buffer, out, 1)[0];
-      const png = new Uint8Array(rt.memory.buffer, pointer, length).slice();
-      const image = await createImageBitmap(new Blob([png], { type: "image/png" }), { premultiplyAlpha: "premultiply", colorSpaceConversion: "none" });
-      const texture = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-      if ((image.width & (image.width - 1)) === 0 && (image.height & (image.height - 1)) === 0) {
-        gl.generateMipmap(gl.TEXTURE_2D);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      } else {
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    try {
+      for (let i = 0; i < rt.p2l_texture_count(this.rig); i++) {
+        const meshes = this.meshes.filter((mesh) => mesh.texture === i && mesh.vertices);
+        if (!meshes.length) continue;
+        const pointer = rt.p2l_texture_png(this.rig, i, out, out + 8, out + 12);
+        const length = new Uint32Array(rt.memory.buffer, out, 1)[0];
+        const png = new Uint8Array(rt.memory.buffer, pointer, length).slice();
+        const page = await createImageBitmap(new Blob([png], { type: "image/png" }), bitmap);
+        try {
+          for (const mesh of meshes) {
+            const uv = mesh.uvs.slice();
+            let x0 = page.width, y0 = page.height, x1 = 0, y1 = 0;
+            for (let j = 0; j < uv.length; j += 2) {
+              const x = uv[j] *= page.width, y = uv[j + 1] *= page.height;
+              x0 = Math.min(x0, x);
+              x1 = Math.max(x1, x);
+              y0 = Math.min(y0, y);
+              y1 = Math.max(y1, y);
+            }
+            x0 = Math.max(0, Math.floor(x0) - 1);
+            y0 = Math.max(0, Math.floor(y0) - 1);
+            const w = Math.min(page.width, Math.ceil(x1) + 1) - x0;
+            const h = Math.min(page.height, Math.ceil(y1) + 1) - y0;
+            const tw = size(w + border * 2), th = size(h + border * 2);
+            for (let j = 0; j < uv.length; j += 2) {
+              uv[j] = (uv[j] - x0 + border) / tw;
+              uv[j + 1] = (uv[j + 1] - y0 + border) / th;
+            }
+            gl.bindBuffer(gl.ARRAY_BUFFER, mesh.uvBuffer);
+            gl.bufferData(gl.ARRAY_BUFFER, uv, gl.STATIC_DRAW);
+            mesh.tile = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, mesh.tile);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+            const tile = await createImageBitmap(page, x0, y0, w, h, bitmap);
+            try {
+              gl.texSubImage2D(gl.TEXTURE_2D, 0, border, border, gl.RGBA, gl.UNSIGNED_BYTE, tile);
+            } finally {
+              tile.close();
+            }
+            gl.generateMipmap(gl.TEXTURE_2D);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            if (filter) gl.texParameterf(gl.TEXTURE_2D, filter.TEXTURE_MAX_ANISOTROPY_EXT, anisotropy);
+          }
+        } finally {
+          page.close();
+        }
       }
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      this.textures.push(texture);
+    } finally {
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      rt.p2l_dealloc(out, 16);
     }
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    rt.p2l_dealloc(out, 16);
   }
 
   /** Plays a clip by id, cross-fading; null stops. */
@@ -795,7 +837,7 @@ export class P2LPlayer {
     const rt = this.rt;
     const mesh = this.meshes[m];
     const opacity = rt.p2l_mesh_opacity(this.rig, m);
-    if (!(opacity > 0) || !mesh || !this.textures[mesh.texture] || mesh.vertices === 0) return;
+    if (!(opacity > 0) || !mesh?.tile || mesh.vertices === 0) return;
     const r = this.meshRect(m);
     if (!r) return;
     if (mesh.masks.length > 0) this.stencilMasks(mesh.masks, mesh.invertMask, r);
@@ -862,7 +904,7 @@ export class P2LPlayer {
   drawMesh(m, opacity, maskThreshold) {
     const gl = this.gl;
     const mesh = this.meshes[m];
-    const texture = mesh && this.textures[mesh.texture];
+    const texture = mesh?.tile;
     if (!texture || mesh.vertices === 0) return;
     const loc = this.current.loc;
     const pointer = this.rt.p2l_mesh_vertices(this.rig, m);

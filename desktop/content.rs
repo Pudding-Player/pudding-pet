@@ -21,6 +21,7 @@ pub fn asset(path: &str) -> Option<(&'static [u8], &'static str)> {
         "/menu.css" => (include_bytes!("../web/menu.css"), "text/css"),
         "/menu.js" => (include_bytes!("../web/menu.js"), "text/javascript"),
         "/config.js" => (include_bytes!("../web/config.js"), "text/javascript"),
+        "/motion.js" => (include_bytes!("../web/motion.js"), "text/javascript"),
         "/interactions.js" => (include_bytes!("../web/interactions.js"), "text/javascript"),
         "/assets/avatar.png" => (AVATAR, "image/png"),
         "/assets/pet.json" => (MANIFEST.as_bytes(), "application/json"),
